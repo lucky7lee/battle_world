@@ -25,7 +25,7 @@ window.BattleEngine = (() => {
   const ITEM_DROP_CHANCE = 0.30;
   const ITEM_DURATION = 10.0;
   const BONUS_BOOST_DURATION = 5.0;
-  const PLAYER_BASE_SPEED = 236;
+  const PLAYER_BASE_SPEED = 240; // Exact Crazy Snowball PLAYER_SPEED
 
   function getUnitRadius(u) {
     if (window.BattleVehicles && window.BattleVehicles.getUnitRadius) {
@@ -41,9 +41,9 @@ window.BattleEngine = (() => {
       burstCount: 2,
       burstDelay: 0.24,
       damage: 2,          // 3 hits to destroy
-      projSpeed: 650,
+      projSpeed: 640,
       projRadius: 4.5,
-      speedMul: 1.14,
+      speedMul: 1.06,
       isArcing: false
     },
     apc: {
@@ -51,7 +51,7 @@ window.BattleEngine = (() => {
       burstCount: 2,
       burstDelay: 0.30,
       damage: 3,          // 2 hits to destroy
-      projSpeed: 580,
+      projSpeed: 600,
       projRadius: 6.5,
       speedMul: 1.00,
       isArcing: false
@@ -61,9 +61,9 @@ window.BattleEngine = (() => {
       burstCount: 1,
       burstDelay: 0,
       damage: 6,          // 1 hit instant destroy
-      projSpeed: 555,
+      projSpeed: 580,     // Exact Crazy Snowball PLAYER_THROW_SPEED baseline
       projRadius: 9.5,
-      speedMul: 0.96,
+      speedMul: 1.00,
       isArcing: false
     },
     mlrs: {
@@ -199,50 +199,66 @@ window.BattleEngine = (() => {
     return ['light', 'light', 'apc', 'apc', 'apc', 'tank', 'tank', 'tank', 'mlrs', 'mlrs'];
   }
 
-  // ==================== AI DIFFICULTY CURVE (Exact Crazy Snowball Curve) ====================
+  // ==================== AI DIFFICULTY CURVE (100% Exact Crazy Snowball Parity) ====================
   function getAiConfig(stage) {
     const s = toBaseStage(stage);
     const t = (s - 1) / 29;
     const curve = Math.pow(t, 0.80);
     const eliteBoost = s >= 20 ? 0.20 + Math.pow((s - 20) / 10, 1.13) * 0.80 : 0;
 
+    // Exact Crazy Snowball values (Player baseline: packTime = 0.50s, throwSpeed = 580)
+    const packTime = Math.max(0.30, 1.02 - curve * 0.48 - eliteBoost * 0.24);
+    const throwSpeed = 390 + curve * 172 + eliteBoost * 102;
+
     return {
       stage: s,
-      moveSpeed: 126 + curve * 96 + eliteBoost * 42,
-      chargeTimeMul: Math.max(0.88, 1.16 - curve * 0.20 - eliteBoost * 0.08),
-      aimSpread: Math.max(0.014, 0.23 - curve * 0.155 - eliteBoost * 0.06),
-      mlrsScatter: Math.max(10, 52 - curve * 30 - eliteBoost * 12),
-      leadFactor: Math.min(0.96, 0.15 + curve * 0.59 + eliteBoost * 0.22),
-      dodgeSkill: Math.min(0.95, 0.22 + curve * 0.48 + eliteBoost * 0.25),
-      dodgeDetectDist: 165 + curve * 120 + eliteBoost * 80,
-      coverSkill: Math.min(0.94, 0.19 + curve * 0.52 + eliteBoost * 0.23),
-      thinkInterval: Math.max(0.10, 0.46 - curve * 0.25 - eliteBoost * 0.11),
-      postFireCooldown: Math.max(0.16, 1.05 - curve * 0.65 - eliteBoost * 0.24),
-      losCheck: s >= 4
+      moveSpeed: 128 + curve * 98 + eliteBoost * 44,                   // S1:128, S20:210, S30:270
+      packTime,
+      chargeTimeMul: packTime / 0.50,                                  // Exact Snowball ratio: S1=2.04x -> S30=0.60x
+      throwSpeed,
+      projSpeedMul: throwSpeed / 580,                                  // Exact Snowball ratio: S1=0.672x -> S30=1.145x
+      aimSpread: Math.max(0.010, 0.24 - curve * 0.165 - eliteBoost * 0.065),
+      mlrsScatter: Math.max(6, 56 - curve * 36 - eliteBoost * 14),
+      leadFactor: Math.min(0.98, 0.14 + curve * 0.61 + eliteBoost * 0.23),
+      dodgeSkill: Math.min(0.97, 0.22 + curve * 0.50 + eliteBoost * 0.25),
+      dodgeDetectDist: 160 + curve * 124 + eliteBoost * 80,
+      coverSkill: Math.min(0.96, 0.19 + curve * 0.54 + eliteBoost * 0.23),
+      thinkInterval: Math.max(0.09, 0.46 - curve * 0.26 - eliteBoost * 0.11),
+      postFireCooldown: Math.max(0.14, 1.08 - curve * 0.70 - eliteBoost * 0.24),
+      losCheck: s >= 5
     };
   }
 
+  /**
+   * Exact Crazy Snowball Single-mode Allied AI config:
+   * Strictly 5 stages lower than Enemy AI + identical supportive handicaps!
+   */
   function getSingleAllyAiConfig(stage) {
     const s = toBaseStage(stage);
     const stageDrop = 5;
     const lowerStage = Math.max(1, s - stageDrop);
     const base = getAiConfig(lowerStage);
     const clampedShortfall = Math.max(0, stageDrop - (s - lowerStage));
-    const clampScale = Math.max(0.72, 1 - clampedShortfall * 0.055);
+    const clampScale = Math.max(0.70, 1 - clampedShortfall * 0.055);
+    const packTime = base.packTime * 1.25 * (1 + clampedShortfall * 0.065);
+    const throwSpeed = base.throwSpeed * 0.89 * clampScale;
 
     return {
       ...base,
       effectiveStage: s - stageDrop,
       stageDrop,
-      moveSpeed: base.moveSpeed * 0.88 * clampScale,
-      chargeTimeMul: base.chargeTimeMul * 1.28 * (1 + clampedShortfall * 0.06),
-      leadFactor: base.leadFactor * 0.50,
-      dodgeSkill: Math.max(0.04, base.dodgeSkill * 0.55 - clampedShortfall * 0.02),
-      coverSkill: Math.max(0.04, base.coverSkill * 0.60 - clampedShortfall * 0.02),
-      aimSpread: Math.min(0.48, base.aimSpread + 0.11 + clampedShortfall * 0.022),
-      mlrsScatter: base.mlrsScatter + 34,
-      thinkInterval: base.thinkInterval * 1.25,
-      postFireCooldown: base.postFireCooldown * 1.32 * (1 + clampedShortfall * 0.06),
+      moveSpeed: base.moveSpeed * 0.89 * clampScale,
+      packTime,
+      chargeTimeMul: packTime / 0.50,
+      throwSpeed,
+      projSpeedMul: throwSpeed / 580,
+      leadFactor: base.leadFactor * 0.54,
+      dodgeSkill: Math.max(0.04, base.dodgeSkill * 0.60 - clampedShortfall * 0.02),
+      coverSkill: Math.max(0.04, base.coverSkill * 0.64 - clampedShortfall * 0.02),
+      aimSpread: Math.min(0.47, base.aimSpread + 0.10 + clampedShortfall * 0.022),
+      mlrsScatter: base.mlrsScatter + 34 + clampedShortfall * 5,
+      thinkInterval: base.thinkInterval * 1.22,
+      postFireCooldown: base.postFireCooldown * 1.28 * (1 + clampedShortfall * 0.06),
       losCheck: lowerStage >= 10
     };
   }
@@ -1319,7 +1335,7 @@ window.BattleEngine = (() => {
           u.pendingBursts[b].delay -= dt;
           if (u.pendingBursts[b].delay <= 0) {
             const shot = u.pendingBursts.splice(b, 1)[0];
-            spawnDirectProjectile(u, shot.targetX, shot.targetY);
+            spawnDirectProjectile(u, shot.targetX, shot.targetY, shot.speedMul || 1.0);
           }
         }
       }
@@ -1342,24 +1358,40 @@ window.BattleEngine = (() => {
         };
         updateUserMlrs(u, dt, pendingLaunch, clearLaunch, u.team === 'A');
       } else if (u.role === 'AI_MLRS') {
-        updateStationaryEnemyMlrs(u, dt, enemyAiConfig);
+        let mlrsCfg = enemyAiConfig;
+        if (mode === 'SINGLE' && heroA && !heroA.alive) {
+          const boostedPack = Math.max(0.24, mlrsCfg.packTime * 0.85);
+          mlrsCfg = {
+            ...mlrsCfg,
+            packTime: boostedPack,
+            chargeTimeMul: boostedPack / 0.50,
+            postFireCooldown: Math.max(0.10, mlrsCfg.postFireCooldown * 0.80)
+          };
+        }
+        updateStationaryEnemyMlrs(u, dt, mlrsCfg);
       } else {
-        // Mobile AI units (Allied Light/APC + Enemy Light/APC/Tank)
+        // Mobile AI units (Allied Light/APC + Enemy Light/APC/Tank) — Exact Crazy Snowball Hero-KO adjustment!
         let cfg = u.team === 'B' ? enemyAiConfig : allyAiConfig;
         if (mode === 'SINGLE' && heroA && !heroA.alive) {
           if (u.team === 'B') {
+            const boostedPack = Math.max(0.24, cfg.packTime * 0.85);
             cfg = {
               ...cfg,
-              chargeTimeMul: Math.max(0.76, cfg.chargeTimeMul * 0.88),
-              aimSpread: Math.max(0.01, cfg.aimSpread * 0.78),
-              postFireCooldown: Math.max(0.12, cfg.postFireCooldown * 0.82)
+              packTime: boostedPack,
+              chargeTimeMul: boostedPack / 0.50,
+              aimSpread: Math.max(0.008, cfg.aimSpread * 0.72),
+              postFireCooldown: Math.max(0.10, cfg.postFireCooldown * 0.80),
+              dodgeSkill: Math.min(0.99, cfg.dodgeSkill + 0.10)
             };
           } else {
+            const slowedPack = cfg.packTime * 1.25;
             cfg = {
               ...cfg,
-              chargeTimeMul: cfg.chargeTimeMul * 1.22,
+              packTime: slowedPack,
+              chargeTimeMul: slowedPack / 0.50,
               aimSpread: Math.min(0.54, cfg.aimSpread + 0.09),
-              dodgeSkill: Math.max(0.02, cfg.dodgeSkill * 0.55)
+              dodgeSkill: Math.max(0.02, cfg.dodgeSkill * 0.55),
+              postFireCooldown: cfg.postFireCooldown * 1.32
             };
           }
         }
@@ -1685,7 +1717,11 @@ window.BattleEngine = (() => {
     const spec = WEAPON_SPECS[u.unitType];
     const moveSpeed = cfg.moveSpeed * spec.speedMul;
     const effChargeTime = spec.chargeTime * cfg.chargeTimeMul;
-    const effCoverSkill = cfg.coverSkill * 0.78;
+    const effProjSpeed = spec.projSpeed * cfg.projSpeedMul;
+    const anyHumanAlive = units.some((c) => c.alive && c.role === 'HERO_TANK');
+    const spectateBoost = !anyHumanAlive;
+    const effCoverSkill = spectateBoost ? cfg.coverSkill * 0.35 : cfg.coverSkill * 0.78;
+    const effCooldownMul = spectateBoost ? 0.72 : 1.0;
 
     u.aiCooldown = Math.max(0, u.aiCooldown - dt);
     u.aiThinkTimer -= dt;
@@ -1723,14 +1759,14 @@ window.BattleEngine = (() => {
 
     const threat = findIncomingThreat(u, cfg.dodgeDetectDist);
     if (threat && Math.random() < cfg.dodgeSkill) {
-      if (threat.urgent || cfg.stage >= 15) {
+      if (threat.urgent || cfg.stage >= 16) {
         u.isCharging = false;
-        u.charge = Math.max(0, u.charge - dt * 1.4);
+        u.charge = Math.max(0, u.charge - dt * 2.0);
       }
       if (!u.isCharging) {
         u.aiDodgeVx = threat.evadeX * moveSpeed;
         u.aiDodgeVy = threat.evadeY * moveSpeed;
-        u.aiDodgeTimer = 0.30;
+        u.aiDodgeTimer = 0.28;
         moveUnitSmooth(u, u.aiDodgeVx, u.aiDodgeVy, moveSpeed, dt, 10);
         return;
       }
@@ -1758,7 +1794,7 @@ window.BattleEngine = (() => {
 
       const target = pickBestTarget(u, enemies, cfg);
       const dist = Math.hypot(target.x - u.x, target.y - u.y);
-      const flightTime = dist / spec.projSpeed;
+      const flightTime = dist / Math.max(100, effProjSpeed);
 
       let aimX = target.x + target.vx * flightTime * cfg.leadFactor;
       let aimY = target.y + target.vy * flightTime * cfg.leadFactor;
@@ -1766,7 +1802,8 @@ window.BattleEngine = (() => {
       aimX = Math.max(26, Math.min(W - 26, aimX));
       aimY = Math.max(enemyBounds.minY, Math.min(enemyBounds.maxY, aimY));
 
-      if (cfg.losCheck && isLineBlockedByObstacle(u.x, u.y, aimX, aimY) && u.aiHoldTimer < 2.2) {
+      const shouldCheckLos = cfg.losCheck || spectateBoost;
+      if (shouldCheckLos && isLineBlockedByObstacle(u.x, u.y, aimX, aimY) && u.aiHoldTimer < 2.3) {
         if (u.aiFlankTimer <= 0 || Math.hypot(u.aiFlankX - u.x, u.aiFlankY - u.y) < 18) {
           const flank = findClearFlankPoint(u, enemies);
           u.aiFlankX = flank.x;
@@ -1783,9 +1820,9 @@ window.BattleEngine = (() => {
         const finalAngle = baseAngle + spread;
         const tx = u.x + Math.cos(finalAngle) * 320;
         const ty = u.y + Math.sin(finalAngle) * 320;
-        fireUnitWeapon(u, tx, ty);
+        fireUnitWeapon(u, tx, ty, cfg.projSpeedMul);
 
-        u.aiCooldown = cfg.postFireCooldown * (0.75 + Math.random() * 0.45);
+        u.aiCooldown = cfg.postFireCooldown * effCooldownMul * (0.75 + Math.random() * 0.45);
         u.aiHoldTimer = 0;
         u.aiFlankTimer = 0;
         u.aiThinkTimer = 0;
@@ -2171,7 +2208,7 @@ window.BattleEngine = (() => {
     return Math.max(-1.35, Math.min(1.35, rel));
   }
 
-  function fireUnitWeapon(u, targetX, targetY) {
+  function fireUnitWeapon(u, targetX, targetY, speedMul = 1.0) {
     const spec = WEAPON_SPECS[u.unitType];
     u.hasWeaponReady = false;
     u.aimAngle = computeTurretAimAngle(u, targetX, targetY);
@@ -2181,18 +2218,19 @@ window.BattleEngine = (() => {
       return;
     }
 
-    spawnDirectProjectile(u, targetX, targetY);
+    spawnDirectProjectile(u, targetX, targetY, speedMul);
 
     for (let b = 1; b < spec.burstCount; b++) {
       u.pendingBursts.push({
         delay: spec.burstDelay * b,
         targetX,
-        targetY
+        targetY,
+        speedMul
       });
     }
   }
 
-  function spawnDirectProjectile(u, targetX, targetY) {
+  function spawnDirectProjectile(u, targetX, targetY, speedMul = 1.0) {
     const spec = WEAPON_SPECS[u.unitType];
     u.fireAnim = 1;
     u.aimAngle = computeTurretAimAngle(u, targetX, targetY);
@@ -2202,6 +2240,7 @@ window.BattleEngine = (() => {
     const dist = Math.hypot(dx, dy) || 1;
     const ndx = dx / dist;
     const ndy = dy / dist;
+    const finalSpeed = spec.projSpeed * speedMul;
 
     projectiles.push({
       id: nextProjId++,
@@ -2211,8 +2250,8 @@ window.BattleEngine = (() => {
       radius: spec.projRadius,
       x: u.x + ndx * 26,
       y: u.y + ndy * 26,
-      vx: ndx * spec.projSpeed,
-      vy: ndy * spec.projSpeed,
+      vx: ndx * finalSpeed,
+      vy: ndy * finalSpeed,
       life: 2.8,
       whizzed: false
     });
