@@ -12,20 +12,20 @@ window.BattleVehicles = (() => {
   const UNIT_TYPES = ['light', 'apc', 'tank', 'mlrs'];
   const OBSTACLE_TYPES = ['sandbag_wall', 'bunker', 'hedgehog', 'ammo_crates', 'stone_ruin'];
 
-  // Clear progressive visual size hierarchy (~10% smaller than previous 1.08 uniform size)
+  // Clear progressive visual size hierarchy (further 5% smaller overall)
   const UNIT_SCALE = {
-    light: 0.78, // Smallest
-    apc:   0.90, // 2nd
-    tank:  1.02, // 3rd
-    mlrs:  1.15  // Largest
+    light: 0.74, // Smallest
+    apc:   0.85, // 2nd
+    tank:  0.97, // 3rd
+    mlrs:  1.09  // Largest
   };
 
   // Matching proportional collision radii for accurate hits & nimble scout dodging
   const UNIT_RADIUS = {
-    light: 16,
-    apc:   19,
-    tank:  21,
-    mlrs:  24
+    light: 15,
+    apc:   18,
+    tank:  20,
+    mlrs:  23
   };
 
   const PALETTES = {

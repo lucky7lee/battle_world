@@ -20,9 +20,9 @@ window.BattleEngine = (() => {
   const MID_Y = H / 2; // 410
   const MATCH_DURATION = 120; // 2 minutes
   const FINAL_SHOWDOWN_SEC = 30; // At 1:30 elapsed (30s left), all obstacles are demolished!
-  const CHAR_RADIUS = 20;
+  const CHAR_RADIUS = 19;
   const UNIT_MAX_HP = 6; // LCM(3, 2, 1) -> MG=2dmg (3 hits), APC=3dmg (2 hits), Tank/MLRS=6dmg (1 hit)
-  const MLRS_BLAST_RADIUS = 50; // ~1.0cm physical radius on standard mobile/desktop canvas
+  const MLRS_BLAST_RADIUS = 70; // ~1.4cm physical radius on standard mobile/desktop canvas (ignores obstacles!)
   const ITEM_RADIUS = 19;
   const ITEM_DROP_CHANCE = 0.30;
   const ITEM_DURATION = 10.0;
@@ -39,9 +39,9 @@ window.BattleEngine = (() => {
   // Exact Weapon Specifications per Vehicle Class
   const WEAPON_SPECS = {
     light: {
-      chargeTime: 1.0,    // 1 second charge!
+      chargeTime: 1.0,    // 1 second charge
       burstCount: 2,
-      burstDelay: 0.12,
+      burstDelay: 0.24,   // Clear distinct interval between 1st & 2nd bullet
       damage: 2,          // 3 hits to destroy (6 HP)
       projSpeed: 650,
       projRadius: 4.5,
@@ -49,9 +49,9 @@ window.BattleEngine = (() => {
       isArcing: false
     },
     apc: {
-      chargeTime: 2.0,    // 2 seconds charge!
+      chargeTime: 2.0,    // 2 seconds charge
       burstCount: 2,
-      burstDelay: 0.16,
+      burstDelay: 0.30,   // Clear distinct interval between 1st & 2nd autocannon shell
       damage: 3,          // 2 hits to destroy (6 HP)
       projSpeed: 580,
       projRadius: 6.5,
@@ -59,7 +59,7 @@ window.BattleEngine = (() => {
       isArcing: false
     },
     tank: {
-      chargeTime: 3.5,    // 3.5 seconds charge!
+      chargeTime: 3.5,    // 3.5 seconds charge
       burstCount: 1,
       burstDelay: 0,
       damage: 6,          // 1 hit instant destroy
@@ -69,10 +69,10 @@ window.BattleEngine = (() => {
       isArcing: false
     },
     mlrs: {
-      chargeTime: 7.0,    // 7 seconds charge!
+      chargeTime: 7.0,    // 7 seconds charge
       burstCount: 1,
       burstDelay: 0,
-      damage: 6,          // Instant destroy ALL enemies in 1.0cm radius circle
+      damage: 6,          // Instant destroy ALL enemies in 1.4cm radius circle (ignores obstacles!)
       projSpeed: 480,
       projRadius: 6.5,
       speedMul: 0.78,
@@ -2309,12 +2309,12 @@ window.BattleEngine = (() => {
         screenShake = Math.max(screenShake, 11);
         window.BattleAudio.mlrsImpact(st.team === myTeam);
 
-        // Destroy ALL enemy units inside the 1.5cm circular blast radius!
+        // Destroy ALL enemy units inside the 1.4cm circular blast radius (ignores ALL cover obstacles!)
         let hudChanged = false;
         units.forEach((u) => {
           if (!u.alive || u.team === st.team) return;
           const d = Math.hypot(u.x - st.targetX, u.y - st.targetY);
-          if (d <= st.blastRadius + CHAR_RADIUS * 0.35) {
+          if (d <= st.blastRadius + getUnitRadius(u) * 0.35) {
             if (u.invincibleTimer > 0) {
               spawnBurst(u.x, u.y, '#fde047', 16);
               window.BattleAudio.shieldBlock();
