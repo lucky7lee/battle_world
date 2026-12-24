@@ -339,32 +339,36 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.fill();
 
         const tSec = ts * 0.003;
+        // 30% slower shell flight speed (0.45 -> 0.315)
+        const arcProg = (tSec * 0.315) % 1;
+        const heroRecoil = arcProg < 0.15 ? (1 - arcProg / 0.15) : 0;
 
         // Center sandbag barricade
         ctx.save();
-        ctx.translate(120, 64);
+        ctx.translate(120, 68);
         ctx.scale(0.68, 0.68);
         window.BattleVehicles.drawObstacle(ctx, { x: 0, y: 0, w: 68, h: 36, type: 'sandbag_wall' });
         ctx.restore();
 
-        // User's Selected Hero Tank on left (reflects Vanguard or Titan live!)
+        // User's Selected Hero Tank on left (reflects Vanguard or Titan live + recoil on fire!)
         ctx.save();
-        ctx.translate(48, 56);
+        ctx.translate(46, 54);
         ctx.rotate(Math.PI / 2);
         window.BattleVehicles.drawVehicle(ctx, 0, 0, {
           unitType: 'tank',
           team: null,
           isHeroTank: true,
           heroStyle: profile.heroStyle,
-          scale: 0.82,
-          walkPhase: tSec * 1.6,
-          aimAngle: Math.sin(tSec) * 0.12
+          scale: 0.80,
+          walkPhase: tSec * 1.4,
+          aimAngle: -0.06,
+          throwAnim: heroRecoil
         });
         ctx.restore();
 
         // Selected Stage's Level-Colored Enemy Tank on right (updates live per stage!)
         ctx.save();
-        ctx.translate(192, 56);
+        ctx.translate(194, 54);
         ctx.rotate(-Math.PI / 2);
         window.BattleVehicles.drawVehicle(ctx, 0, 0, {
           unitType: 'tank',
@@ -372,22 +376,83 @@ document.addEventListener('DOMContentLoaded', () => {
           isHeroTank: false,
           stageNum: selectedStage,
           scale: 0.78,
-          walkPhase: tSec * 1.6 + 1.5,
-          aimAngle: -Math.sin(tSec) * 0.12
+          walkPhase: tSec * 1.4 + 1.5,
+          aimAngle: 0.06
         });
         ctx.restore();
 
-        // Animated arcing artillery shell across showcase
-        const arcProg = (tSec * 0.45) % 1;
-        const arcX = 68 + arcProg * 104;
-        const arcY = 48 - Math.sin(arcProg * Math.PI) * 26;
-        ctx.fillStyle = '#fef08a';
-        ctx.strokeStyle = '#f97316';
-        ctx.lineWidth = 2;
+        // Actual in-game Hero Tank Cannon Shell (blazing plasma trail + shock cone + gold-banded steel shell!)
+        const startX = 80;
+        const endX = 172;
+        const baseY = 52;
+        const lift = 16;
+        const shellX = startX + arcProg * (endX - startX);
+        const shellY = baseY - Math.sin(arcProg * Math.PI) * lift;
+        const nextProg = Math.min(1, arcProg + 0.02);
+        const nx = startX + nextProg * (endX - startX);
+        const ny = baseY - Math.sin(nextProg * Math.PI) * lift;
+        const shellAngle = Math.atan2(ny - shellY, nx - shellX);
+
+        ctx.save();
+        ctx.translate(shellX, shellY);
+        ctx.rotate(shellAngle);
+        ctx.scale(0.76, 0.76);
+
+        // Glowing sapphire-gold plasma wake
+        const wakeGrad = ctx.createLinearGradient(-34, 0, 12, 0);
+        wakeGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+        wakeGrad.addColorStop(0.45, 'rgba(56, 189, 248, 0.85)');
+        wakeGrad.addColorStop(0.8, '#fde047');
+        wakeGrad.addColorStop(1, '#ffffff');
+        ctx.strokeStyle = wakeGrad;
+        ctx.lineWidth = 12;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(arcX, arcY, 3.8, 0, Math.PI * 2);
+        ctx.moveTo(-34, 0);
+        ctx.lineTo(9, 0);
+        ctx.stroke();
+
+        // Radiant nose aura
+        const aura = ctx.createRadialGradient(5, 0, 2, 5, 0, 15);
+        aura.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+        aura.addColorStop(0.45, 'rgba(56, 189, 248, 0.65)');
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(5, 0, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sonic shockwave cone
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(4, 0, 11, -0.95, 0.95);
+        ctx.stroke();
+
+        // Steel & gold-banded pointed tank artillery shell
+        ctx.fillStyle = '#1e3a8a';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(14.5, 0);
+        ctx.lineTo(5, -6.4);
+        ctx.lineTo(-9, -5.8);
+        ctx.lineTo(-9, 5.8);
+        ctx.lineTo(5, 6.4);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-5, -5.2, 4, 10.4);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(14.5, 0);
+        ctx.lineTo(7, -3.6);
+        ctx.lineTo(7, 3.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
       requestAnimationFrame(drawFrame);
     };
