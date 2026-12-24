@@ -339,9 +339,11 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.fill();
 
         const tSec = ts * 0.003;
-        // 2x slower shell flight speed (0.315 -> 0.155)
-        const arcProg = (tSec * 0.155) % 1;
-        const heroRecoil = arcProg < 0.09 ? (1 - arcProg / 0.09) : 0;
+        // 3x slower firing cycle (~6.4s per shot, with a calm reload pause between shots!)
+        const cycle = (tSec * 0.052) % 1;
+        const isShellFlying = cycle < 0.50;
+        const arcProg = isShellFlying ? (cycle / 0.50) : 0;
+        const heroRecoil = cycle < 0.045 ? (1 - cycle / 0.045) : 0;
 
         // Center sandbag barricade
         ctx.save();
@@ -381,7 +383,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         ctx.restore();
 
-        // Actual in-game Hero Tank Cannon Shell (blazing plasma trail + shock cone + gold-banded steel shell!)
+        // Actual in-game Hero Tank Cannon Shell (fires leisurely, then pauses before next shot!)
+        if (isShellFlying) {
         const startX = 80;
         const endX = 172;
         const baseY = 52;
@@ -453,6 +456,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.closePath();
         ctx.fill();
         ctx.restore();
+        }
       }
       requestAnimationFrame(drawFrame);
     };
