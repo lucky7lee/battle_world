@@ -339,9 +339,9 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.fill();
 
         const tSec = ts * 0.003;
-        // 30% slower shell flight speed (0.45 -> 0.315)
-        const arcProg = (tSec * 0.315) % 1;
-        const heroRecoil = arcProg < 0.15 ? (1 - arcProg / 0.15) : 0;
+        // 2x slower shell flight speed (0.315 -> 0.155)
+        const arcProg = (tSec * 0.155) % 1;
+        const heroRecoil = arcProg < 0.09 ? (1 - arcProg / 0.09) : 0;
 
         // Center sandbag barricade
         ctx.save();
