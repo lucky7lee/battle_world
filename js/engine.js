@@ -20,7 +20,7 @@ window.BattleEngine = (() => {
   const FINAL_SHOWDOWN_SEC = 30;
   const CHAR_RADIUS = 21;
   const UNIT_MAX_HP = 6; // MG=2dmg (3 hits), APC=3dmg (2 hits), Tank/MLRS=6dmg (1 hit)
-  const MLRS_BLAST_RADIUS = 70; // ~1.4cm physical radius (ignores obstacles!)
+  const MLRS_BLAST_RADIUS = 80; // ~1.6cm physical radius (ignores obstacles!)
   const ITEM_RADIUS = 19;
   const ITEM_DROP_CHANCE = 0.30;
   const ITEM_DURATION = 10.0;
@@ -70,7 +70,7 @@ window.BattleEngine = (() => {
       chargeTime: 10.0,   // 10.0s auto-charge for User Special Weapon
       burstCount: 1,
       burstDelay: 0,
-      damage: 6,          // Instant destroy ALL enemies in 1.4cm circle (ignores obstacles!)
+      damage: 6,          // Instant destroy ALL enemies in 1.6cm circle (ignores obstacles!)
       projSpeed: 480,
       projRadius: 6.5,
       speedMul: 0,        // Stationary!
@@ -2366,7 +2366,7 @@ window.BattleEngine = (() => {
         screenShake = Math.max(screenShake, 11);
         window.BattleAudio.mlrsImpact(st.team === myTeam);
 
-        // Destroy ALL enemy units inside 1.4cm radius (completely IGNORES cover obstacles!)
+        // Destroy ALL enemy units inside 1.6cm radius (completely IGNORES cover obstacles!)
         let hudChanged = false;
         units.forEach((u) => {
           if (!u.alive || u.team === st.team) return;
