@@ -14,16 +14,16 @@ window.BattleVehicles = (() => {
   const OBSTACLE_TYPES = ['sandbag_wall', 'bunker', 'hedgehog', 'ammo_crates', 'stone_ruin'];
 
   const UNIT_SCALE = {
-    light: 0.82,
-    apc:   0.94,
+    light: 0.97,
+    apc:   1.02,
     tank:  1.07,
     mlrs:  1.20
   };
   const HERO_TANK_SCALE = 1.24;
 
   const UNIT_RADIUS = {
-    light: 17,
-    apc:   20,
+    light: 20,
+    apc:   21,
     tank:  22,
     mlrs:  25
   };

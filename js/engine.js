@@ -37,7 +37,7 @@ window.BattleEngine = (() => {
   // Exact Weapon Specifications per Vehicle Class
   const WEAPON_SPECS = {
     light: {
-      chargeTime: 1.0,    // 1.0s
+      chargeTime: 1.5,    // 1.5s
       burstCount: 2,
       burstDelay: 0.24,
       damage: 2,          // 3 hits to destroy
@@ -47,7 +47,7 @@ window.BattleEngine = (() => {
       isArcing: false
     },
     apc: {
-      chargeTime: 1.5,    // 1.5s!
+      chargeTime: 1.5,    // 1.5s
       burstCount: 2,
       burstDelay: 0.30,
       damage: 3,          // 2 hits to destroy
@@ -57,7 +57,7 @@ window.BattleEngine = (() => {
       isArcing: false
     },
     tank: {
-      chargeTime: 2.0,    // 2.0s for ALL tanks (User Hero Tank & AI Tanks)!
+      chargeTime: 1.5,    // 1.5s for ALL tanks (User Hero Tank & AI Tanks)!
       burstCount: 1,
       burstDelay: 0,
       damage: 6,          // 1 hit instant destroy
@@ -67,7 +67,7 @@ window.BattleEngine = (() => {
       isArcing: false
     },
     mlrs: {
-      chargeTime: 7.0,    // 7.0s auto-charge for User Special Weapon
+      chargeTime: 10.0,   // 10.0s auto-charge for User Special Weapon
       burstCount: 1,
       burstDelay: 0,
       damage: 6,          // Instant destroy ALL enemies in 1.4cm circle (ignores obstacles!)
