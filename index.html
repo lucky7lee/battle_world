@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>배틀 월드 - 실시간 세계대전 기갑 배틀</title>
+  <meta name="theme-color" content="#1c241b" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- MQTT over WebSocket for Realtime Multiplayer on GitHub Pages -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <!-- Ambient Battlefield Embers & Smoke Background Canvas -->
+  <canvas id="bg-war-canvas" class="bg-war-canvas" aria-hidden="true"></canvas>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <div id="app" class="app-shell">
+
+    <!-- ==================== 1. MAIN SCREEN ==================== -->
+    <section id="screen-main" class="screen active">
+      <div class="main-card glass-card">
+        <div class="main-top-row">
+          <span class="war-pill" data-i18n="warPill">⚔️ WORLD WAR ARENA</span>
+          <div class="main-top-right">
+            <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
+              <button type="button" class="lang-btn" data-lang="ko">한글</button>
+              <button type="button" class="lang-btn" data-lang="en">ENG</button>
+              <button type="button" class="lang-btn" data-lang="es">ESP</button>
+            </div>
+            <button id="btn-sound-main" class="icon-circle-btn" title="사운드 켜기/끄기" aria-label="사운드 토글">🔊</button>
+          </div>
+        </div>
+
+        <header class="brand-hero">
+          <div class="hero-stage-showcase">
+            <canvas id="hero-preview-canvas" width="240" height="104" aria-label="전투 차량 미리보기"></canvas>
+          </div>
+          <h1 class="brand-title"><span class="title-main" data-i18n="titleMain">배틀</span> <span class="title-accent" data-i18n="titleAccent">월드</span></h1>
+          <p class="brand-subtitle" data-i18n="subtitle">실시간 세계대전 기갑 서바이벌 · 120단계 &amp; 온라인 대전</p>
+        </header>
+
+        <!-- ID + Rank Badge + Stage Selector + Squad Camo Selection -->
+        <div class="profile-panel">
+          <div class="field-group">
+            <label for="input-player-id" class="field-label" data-i18n="labelIdStage">사령관 아이디 &amp; 작전 단계 선택</label>
+            <div class="id-row">
+              <div id="main-rank-badge" class="rank-badge-slot" title="이병"></div>
+              <input
+                type="text"
+                id="input-player-id"
+                class="glass-input"
+                data-i18n-placeholder="idPlaceholder"
+                placeholder="사령관 아이디 (최대 10자)"
+                maxlength="10"
+                autocomplete="off"
+              />
+              <button
+                type="button"
+                id="btn-stage-select"
+                class="stage-select-btn"
+                title="달성한 최고 단계 이하에서 도전 단계 선택"
+              >
+                <span class="ss-ico">🎯</span>
+                <span id="btn-stage-select-text">1단계</span>
+                <span class="ss-arrow">▾</span>
+              </button>
+            </div>
+            <div class="rank-meta-row">
+              <span id="main-rank-name" class="rank-name-chip">이병 · 최고 1단계</span>
+              <span id="main-record-text" class="record-text">0승 0패 0무</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label" data-i18n="labelCamo">아군 기갑부대 도색 선택 (4대 편성)</span>
+            <div class="camo-selector" role="radiogroup" aria-label="부대 도색 선택">
+              <button type="button" id="btn-camo-cobalt" class="camo-card active" data-camo="cobalt" aria-pressed="true">
+                <canvas id="camo-cobalt-canvas" width="66" height="64" class="camo-mini-canvas"></canvas>
+                <div class="camo-info">
+                  <strong data-i18n="camoCobalt">연합 코발트</strong>
+                  <small data-i18n="camoCobaltSub">강철 블루 기갑사단</small>
+                </div>
+              </button>
+              <button type="button" id="btn-camo-olive" class="camo-card" data-camo="olive" aria-pressed="false">
+                <canvas id="camo-olive-canvas" width="66" height="64" class="camo-mini-canvas"></canvas>
+                <div class="camo-info">
+                  <strong data-i18n="camoOlive">야전 올리브</strong>
+                  <small data-i18n="camoOliveSub">특공 그린 기갑사단</small>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Menu Buttons: Single, Multi, Game Guide -->
+        <nav class="main-menu-list" aria-label="메인 메뉴">
+          <button id="btn-menu-single" class="menu-btn menu-single">
+            <span class="menu-icon">🎖️</span>
+            <span class="menu-copy">
+              <strong data-i18n="menuSingle">싱글게임</strong>
+              <small id="single-start-desc">1단계 (전초전 · 적 4대) 시작 · 총 120단계</small>
+            </span>
+            <span class="menu-arrow">▶</span>
+          </button>
+
+          <button id="btn-menu-multi" class="menu-btn menu-multi">
+            <span class="menu-icon">🌐</span>
+            <span class="menu-copy">
+              <strong data-i18n="menuMulti">멀티게임</strong>
+              <small data-i18n="menuMultiSub">온라인 대기실 · 실시간 4:4 기갑부대 대전</small>
+            </span>
+            <span class="menu-arrow">▶</span>
+          </button>
+
+          <button id="btn-menu-guide" class="menu-btn menu-guide">
+            <span class="menu-icon">📖</span>
+            <span class="menu-copy">
+              <strong data-i18n="menuGuide">게임설명</strong>
+              <small data-i18n="menuGuideSub">차량 조종 전환 · 4종 무기 제원 · 120단계 규칙</small>
+            </span>
+            <span class="menu-arrow">▶</span>
+          </button>
+
+          <button id="btn-main-reward-boost" type="button" class="btn-reward-pill">
+            🎁 무료 보급: 다음 판 5초 무적 or 즉시 장전 (랜덤)
+          </button>
+        </nav>
+
+        <footer class="main-footer">
+          <span>Battle World · World War Tactical Arena · <a href="privacy.html" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;opacity:0.85;">Privacy</a></span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==================== 2. MULTIPLAYER LOBBY SCREEN ==================== -->
+    <section id="screen-lobby" class="screen">
+      <div class="lobby-card glass-card">
+        <header class="lobby-header">
+          <button id="btn-lobby-back" class="btn-soft btn-sm" data-i18n="btnBackMain">← 메인</button>
+          <div class="lobby-heading">
+            <h2 data-i18n="lobbyTitle">⚔️ 멀티 작전 대기실</h2>
+            <div class="lobby-my-profile">
+              <span id="lobby-rank-badge" class="inline-badge"></span>
+              <strong id="lobby-player-name">-</strong>
+              <span id="lobby-player-record" class="lobby-record-chip">0승 0패 0무</span>
+            </div>
+          </div>
+          <div class="conn-pill" id="lobby-conn-pill">
+            <span class="conn-dot connecting" id="lobby-conn-dot"></span>
+            <span id="lobby-conn-text" data-i18n="connConnecting">연결 중...</span>
+          </div>
+        </header>
+
+        <div class="lobby-actions-bar">
+          <button id="btn-open-create-room" class="btn-primary-war" data-i18n="btnCreateRoom">➕ 작전방 만들기</button>
+          <button id="btn-refresh-rooms" class="btn-soft" data-i18n="btnRefresh">🔄 새로고침</button>
+        </div>
+
+        <div class="room-list-wrap">
+          <div class="room-list-label" data-i18n="roomListLabel">개설된 전장 방 목록</div>
+          <div id="room-list-container" class="room-list-container">
+            <div id="empty-room-msg" class="empty-room-state">
+              <div class="empty-emoji">🛡️</div>
+              <p data-i18n-html="emptyRoomHtml">현재 열려있는 작전방이 없습니다.<br />직접 방을 만들어 상대 사령관을 기다려 보세요!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 3. GAME ARENA SCREEN ==================== -->
+    <section id="screen-game" class="screen">
+      <div class="game-layout">
+        <!-- Top Game Info HUD -->
+        <header class="game-hud">
+          <div class="hud-top-strip">
+            <div class="hud-left-controls">
+              <button id="btn-game-exit" class="btn-exit-pill" data-i18n="btnExit">← 철수</button>
+              <button id="btn-sound-game" class="icon-circle-btn sm" title="사운드">🔊</button>
+            </div>
+            <div class="hud-stage-pill" id="hud-stage-title">싱글 1단계 · 전초전</div>
+            <div class="hud-timer-pill" id="hud-timer-pill">
+              <span class="timer-ico">⏱</span>
+              <span id="hud-timer-text">02:00</span>
+            </div>
+          </div>
+
+          <div class="hud-status-strip">
+            <!-- Player info & record -->
+            <div class="hud-player-box">
+              <span id="hud-rank-badge" class="inline-badge"></span>
+              <div class="hud-player-meta">
+                <strong id="hud-player-name">-</strong>
+                <small id="hud-record-text">0승 0패 0무</small>
+              </div>
+            </div>
+
+            <!-- Team Alive Counters (Enemy vs Mine) -->
+            <div class="hud-alive-scoreboard">
+              <div class="team-life enemy-life">
+                <span class="team-tag" data-i18n="teamEnemy">적군</span>
+                <div id="hud-enemy-lives" class="life-pips"></div>
+              </div>
+              <span class="score-vs">VS</span>
+              <div class="team-life my-life">
+                <span class="team-tag" data-i18n="teamAlly">아군</span>
+                <div id="hud-my-lives" class="life-pips"></div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- Main Battlefield Canvas Area -->
+        <div class="arena-canvas-wrap" id="arena-canvas-wrap">
+          <canvas id="game-canvas" width="540" height="820"></canvas>
+
+          <!-- Floating In-Game Status Banner -->
+          <div id="arena-banner" class="arena-banner hidden"></div>
+        </div>
+
+        <!-- Subtle Bottom Control Hint Bar -->
+        <div class="arena-control-hint" id="arena-control-hint">
+          <span class="hint-chip" data-i18n="hintSwitch">👆 차량 클릭: 직접 조종</span>
+          <span class="hint-chip" data-i18n="hintMove">🛞 이동: 아군 진영 클릭</span>
+          <span class="hint-chip" data-i18n="hintPack">🔋 보급충전: 길게 누르기 / 우클릭</span>
+          <span class="hint-chip" data-i18n="hintThrow">💥 발사: 적 진영 클릭</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. GRAND 120-STAGE CHAMPION CELEBRATION SCREEN ==================== -->
+    <section id="screen-champion" class="screen champion-screen">
+      <canvas id="celebration-canvas" class="celebration-canvas" aria-hidden="true"></canvas>
+      <div class="champion-card glass-card">
+        <div class="champion-crown-burst">🎖️🏆🎖️</div>
+        <div class="champion-ribbon">★ ALL 120 CAMPAIGNS SUPREME COMMANDER ★</div>
+        <div id="champion-emblem" class="champion-emblem-slot"></div>
+        <h1 class="champion-title" data-i18n="champTitle">세계대전 최종 승전!</h1>
+        <p class="champion-desc" id="champion-desc">
+          <strong id="champion-player-name">-</strong> 사령관님, 120단계의 모든 적 기갑사단을 격파하고 전설의 최고사령관에 등극하셨습니다!
+        </p>
+        <div class="champion-sub-note" id="champion-celebrate-note">🎆 승전 축하 예포가 울려 퍼지고 있습니다... 🎆</div>
+        <div id="champion-actions" class="champion-actions hidden">
+          <button id="btn-champion-home" class="btn-primary-war champion-home-btn" data-i18n="btnHome">🏠 사령부로 돌아가기</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Stage Selector Modal -->
+  <div id="modal-stage-select" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card stage-select-modal-card">
+      <div class="guide-header">
+        <h2 data-i18n="stageModalTitle">🎯 작전 단계 선택</h2>
+        <button id="btn-close-stage-select" class="icon-circle-btn sm" aria-label="닫기">✕</button>
+      </div>
+      <p class="stage-modal-hint" id="stage-modal-hint">
+        달성한 최고 단계(<strong>1단계</strong>) 이하에서만 선택할 수 있습니다.
+      </p>
+
+      <div class="stage-tier-tabs" id="stage-tier-tabs" role="tablist">
+        <button type="button" class="tier-tab active" data-tier="1">1~30<small id="tier-tab-sub-1">적 4대</small></button>
+        <button type="button" class="tier-tab" data-tier="2">31~60<small id="tier-tab-sub-2">적 6대</small></button>
+        <button type="button" class="tier-tab" data-tier="3">61~90<small id="tier-tab-sub-3">적 8대</small></button>
+        <button type="button" class="tier-tab" data-tier="4">91~120<small id="tier-tab-sub-4">적 10대</small></button>
+      </div>
+
+      <div id="stage-grid" class="stage-grid"></div>
+
+      <div class="modal-btn-row">
+        <button type="button" id="btn-jump-highest" class="btn-primary-war">최고 단계 선택</button>
+        <button type="button" id="btn-cancel-stage-select" class="btn-soft" data-i18n="btnClose">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Room Modal -->
+  <div id="modal-create-room" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card">
+      <div class="modal-emoji">⚔️</div>
+      <h3 data-i18n="createRoomTitle">작전방 만들기</h3>
+      <p class="modal-sub" data-i18n="createRoomSub">상대 사령관이 알아볼 수 있는 작전방 제목을 입력해 주세요.</p>
+      <input
+        type="text"
+        id="input-room-title"
+        class="glass-input"
+        maxlength="18"
+        data-i18n-placeholder="createRoomPlaceholder"
+        placeholder="방 제목을 입력하세요"
+        autocomplete="off"
+      />
+      <div class="modal-btn-row">
+        <button id="btn-confirm-create-room" class="btn-primary-war" data-i18n="btnCreateConfirm">작전방 생성</button>
+        <button id="btn-cancel-create-room" class="btn-soft" data-i18n="btnCancel">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Waiting Room Modal -->
+  <div id="modal-waiting-room" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card waiting-modal-card">
+      <div class="waiting-header">
+        <span class="room-tag" data-i18n="waitRoomTag">COMMAND BRIEFING</span>
+        <h3 id="wait-room-title">전장 대기실</h3>
+      </div>
+
+      <div class="waiting-slots">
+        <div class="wait-slot host-slot">
+          <span class="role-badge host" data-i18n="roleHost">방장</span>
+          <canvas id="wait-host-canvas" width="76" height="80" class="wait-char-canvas"></canvas>
+          <div class="wait-name-row">
+            <span id="wait-host-badge" class="inline-badge"></span>
+            <strong id="wait-host-name">-</strong>
+          </div>
+          <small class="team-desc" data-i18n="teamDesc">기갑 4대 편대</small>
+        </div>
+
+        <div class="wait-vs">VS</div>
+
+        <div class="wait-slot guest-slot" id="wait-guest-slot">
+          <span class="role-badge guest" data-i18n="roleGuest">참가자</span>
+          <canvas id="wait-guest-canvas" width="76" height="80" class="wait-char-canvas"></canvas>
+          <div class="wait-name-row">
+            <span id="wait-guest-badge" class="inline-badge"></span>
+            <strong id="wait-guest-name" class="waiting-text" data-i18n="guestWaiting">대기 중...</strong>
+          </div>
+          <small class="team-desc" id="wait-guest-sub" data-i18n="guestWaitSub">입장 대기 중</small>
+        </div>
+      </div>
+
+      <div id="wait-status-msg" class="wait-status-box">
+        다른 사령관의 입장을 기다리고 있습니다...
+      </div>
+
+      <div class="modal-btn-col">
+        <button id="btn-host-start-game" class="btn-primary-war hidden">⚔️ 출격 시작 (30초)</button>
+        <button id="btn-leave-waiting-room" class="btn-danger-soft" data-i18n="btnLeaveRoom">작전방 나가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over / Result Modal -->
+  <div id="modal-result" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card result-modal-card">
+      <div id="result-icon" class="result-big-icon">🏆</div>
+      <div id="result-tag" class="result-stage-tag">STAGE 1 CLEAR</div>
+      <h2 id="result-title" class="result-title">작전 승리!</h2>
+      <p id="result-desc" class="result-desc">적 기갑부대를 모두 격파했습니다!</p>
+      <div id="result-rank-unlock" class="rank-unlock-banner hidden"></div>
+      <div id="result-actions" class="modal-btn-col"></div>
+    </div>
+  </div>
+
+  <!-- Game Guide / Rules Modal -->
+  <div id="modal-guide" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card glass-card guide-modal-card">
+      <div class="guide-header">
+        <h2 data-i18n="guideTitle">📖 배틀 월드 작전 교범</h2>
+        <button id="btn-close-guide-x" class="icon-circle-btn sm" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="guide-scroll">
+        <div class="guide-section">
+          <h3 data-i18n="guideH1">🎯 작전 목표 (2분 제한시간 기갑 서바이벌)</h3>
+          <p data-i18n-html="guideP1"></p>
+        </div>
+
+        <div class="guide-section">
+          <h3 data-i18n="guideH2">🎮 조작 &amp; 실시간 차량 지휘 전환</h3>
+          <ul class="guide-list">
+            <li data-i18n-html="guideL1"></li>
+            <li data-i18n-html="guideL2"></li>
+            <li data-i18n-html="guideL3"></li>
+            <li data-i18n-html="guideL4"></li>
+          </ul>
+        </div>
+
+        <div class="guide-section">
+          <h3 data-i18n="guideHWeapons">🛡️ 4종 전쟁 무기 제원표</h3>
+          <ul class="guide-list">
+            <li data-i18n-html="guideW1"></li>
+            <li data-i18n-html="guideW2"></li>
+            <li data-i18n-html="guideW3"></li>
+            <li data-i18n-html="guideW4"></li>
+          </ul>
+        </div>
+
+        <div class="guide-section">
+          <h3 data-i18n="guideH3">🧱 엄폐물 · 보급품 투하 &amp; 최후의 30초 총력전</h3>
+          <p data-i18n-html="guideP3"></p>
+        </div>
+
+        <div class="guide-section">
+          <h3 data-i18n="guideH4">🏆 싱글 캠페인 (총 120단계 &amp; 4티어 편성)</h3>
+          <p data-i18n-html="guideP4"></p>
+        </div>
+
+        <div class="guide-section">
+          <h3 data-i18n="guideH5">🌐 멀티게임 규칙</h3>
+          <p data-i18n-html="guideP5"></p>
+        </div>
+      </div>
+
+      <button id="btn-close-guide" class="btn-primary-war" data-i18n="guideCloseBtn">확인하고 출격하기 ⚔️</button>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/i18n.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/vehicles.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/multi.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
