@@ -20,52 +20,59 @@ window.BattleEngine = (() => {
   const MID_Y = H / 2; // 410
   const MATCH_DURATION = 120; // 2 minutes
   const FINAL_SHOWDOWN_SEC = 30; // At 1:30 elapsed (30s left), all obstacles are demolished!
-  const CHAR_RADIUS = 22;
+  const CHAR_RADIUS = 20;
   const UNIT_MAX_HP = 6; // LCM(3, 2, 1) -> MG=2dmg (3 hits), APC=3dmg (2 hits), Tank/MLRS=6dmg (1 hit)
-  const MLRS_BLAST_RADIUS = 75; // ~1.5cm physical radius on standard mobile/desktop canvas
+  const MLRS_BLAST_RADIUS = 50; // ~1.0cm physical radius on standard mobile/desktop canvas
   const ITEM_RADIUS = 19;
   const ITEM_DROP_CHANCE = 0.30;
   const ITEM_DURATION = 10.0;
   const BONUS_BOOST_DURATION = 5.0;
   const PLAYER_BASE_SPEED = 228;
 
+  function getUnitRadius(u) {
+    if (window.BattleVehicles && window.BattleVehicles.getUnitRadius) {
+      return window.BattleVehicles.getUnitRadius(u ? u.unitType : 'tank');
+    }
+    return CHAR_RADIUS;
+  }
+
   // Exact Weapon Specifications per Vehicle Class
   const WEAPON_SPECS = {
     light: {
-      chargeTime: 2.0,
+      chargeTime: 1.0,    // 1 second charge!
       burstCount: 2,
-      burstDelay: 0.13,
+      burstDelay: 0.12,
       damage: 2,          // 3 hits to destroy (6 HP)
-      projSpeed: 640,
+      projSpeed: 650,
       projRadius: 4.5,
-      speedMul: 1.14,
+      speedMul: 1.15,
       isArcing: false
     },
     apc: {
-      chargeTime: 3.0,
+      chargeTime: 2.0,    // 2 seconds charge!
       burstCount: 2,
-      burstDelay: 0.17,
+      burstDelay: 0.16,
       damage: 3,          // 2 hits to destroy (6 HP)
-      projSpeed: 575,
+      projSpeed: 580,
       projRadius: 6.5,
       speedMul: 1.00,
       isArcing: false
     },
     tank: {
-      chargeTime: 4.0,
+      chargeTime: 3.5,    // 3.5 seconds charge!
       burstCount: 1,
       burstDelay: 0,
       damage: 6,          // 1 hit instant destroy
       projSpeed: 540,
-      projRadius: 8.8,
+      projRadius: 9.2,
       speedMul: 0.86,
       isArcing: false
     },
     mlrs: {
-      chargeTime: 7.0,
+      chargeTime: 7.0,    // 7 seconds charge!
       burstCount: 1,
       burstDelay: 0,
-      damage: 6,          // Instant destroy ALL enemies in 1.5cm radius circle
+      damage: 6,          // Instant destroy ALL enemies in 1.0cm radius circle
       projSpeed: 480,
       projRadius: 6.5,
       speedMul: 0.78,
@@ -2387,17 +2394,22 @@ window.BattleEngine = (() => {
       pr.y += pr.vy * dt;
       pr.life -= dt;
 
-      // Smoke / tracer trail
-      if (Math.random() < (pr.kind === 'tank' ? 0.85 : 0.45)) {
+      // Smoke / distinct weapon wake particles
+      if (Math.random() < (pr.kind === 'tank' ? 0.92 : pr.kind === 'apc' ? 0.6 : 0.38)) {
+        const trailCol = pr.kind === 'tank'
+          ? (Math.random() < 0.55 ? 'rgba(251, 146, 60, 0.85)' : 'rgba(100, 116, 139, 0.65)')
+          : pr.kind === 'apc'
+          ? 'rgba(56, 189, 248, 0.78)'
+          : 'rgba(254, 240, 138, 0.78)';
         particles.push({
-          x: pr.x,
-          y: pr.y,
+          x: pr.x + (Math.random() - 0.5) * 2,
+          y: pr.y + (Math.random() - 0.5) * 2,
           vx: (Math.random() - 0.5) * 14,
           vy: (Math.random() - 0.5) * 14,
           g: 0,
-          r: pr.kind === 'tank' ? 3.2 : 1.9,
-          color: pr.kind === 'tank' ? 'rgba(254, 240, 138, 0.85)' : 'rgba(251, 191, 36, 0.72)',
-          life: 0.18
+          r: pr.kind === 'tank' ? 3.8 : pr.kind === 'apc' ? 2.4 : 1.5,
+          color: trailCol,
+          life: pr.kind === 'tank' ? 0.28 : 0.16
         });
       }
 
@@ -2424,8 +2436,9 @@ window.BattleEngine = (() => {
       for (let k = 0; k < units.length; k++) {
         const u = units[k];
         if (!u.alive || u.team === pr.team) continue;
+        const uRad = getUnitRadius(u);
         const d = Math.hypot(u.x - pr.x, u.y - pr.y);
-        if (d < CHAR_RADIUS + pr.radius - 1) {
+        if (d < uRad + pr.radius - 1) {
           if (u.invincibleTimer > 0) {
             spawnBurst(pr.x, pr.y, '#fde047', 14);
             window.BattleAudio.shieldBlock();
@@ -2435,7 +2448,7 @@ window.BattleEngine = (() => {
           applyDamageToUnit(u, pr.damage);
           projectiles.splice(i, 1);
           break;
-        } else if (u === localUnit && !pr.whizzed && d < CHAR_RADIUS + pr.radius + 26) {
+        } else if (u === localUnit && !pr.whizzed && d < uRad + pr.radius + 26) {
           pr.whizzed = true;
           window.BattleAudio.nearMiss();
         }
@@ -2671,10 +2684,12 @@ window.BattleEngine = (() => {
       const isMySide = u.team === myTeam;
       const isControlled = (u.id === controlledId);
       const facingDown = !isMySide;
-      const unitScale = isControlled ? 1.18 : 1.08;
+      const baseScale = window.BattleVehicles.getUnitScale(u.unitType);
+      const unitScale = isControlled ? baseScale * 1.05 : baseScale;
+      const uRad = getUnitRadius(u);
 
       drawList.push({
-        sortY: sy + 22,
+        sortY: sy + uRad,
         draw: () => {
           window.BattleVehicles.drawVehicle(ctx, u.x, sy, {
             unitType: u.unitType,
@@ -2702,7 +2717,7 @@ window.BattleEngine = (() => {
             ctx.lineWidth = 2;
             ctx.setLineDash([5, 5]);
             ctx.beginPath();
-            ctx.arc(u.x, sy, 29, 0, Math.PI * 2);
+            ctx.arc(u.x, sy, uRad + 8, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
@@ -2720,7 +2735,7 @@ window.BattleEngine = (() => {
           if (u.alive && u.charge > 0.02 && !u.hasWeaponReady && u.rapidFireTimer <= 0) {
             const spec = WEAPON_SPECS[u.unitType];
             const remSec = Math.max(0, spec.chargeTime * (1 - u.charge));
-            drawChargeRing(ctx, u.x, sy, u.charge, isControlled, remSec);
+            drawChargeRing(ctx, u.x, sy, u.charge, isControlled, remSec, uRad);
           }
         }
       });
@@ -2774,63 +2789,136 @@ window.BattleEngine = (() => {
     ctx.rotate(angle);
 
     if (pr.kind === 'light') {
-      // High-speed glowing brass MG tracer bullet
-      const grad = ctx.createLinearGradient(-14, 0, 6, 0);
-      grad.addColorStop(0, 'rgba(253, 224, 71, 0)');
-      grad.addColorStop(0.55, isMine ? '#fde047' : '#fb7185');
+      // 1. LIGHT RECON MACHINE GUN BULLET: Needle-sharp golden-brass tracer streak!
+      const grad = ctx.createLinearGradient(-18, 0, 7, 0);
+      grad.addColorStop(0, 'rgba(254, 240, 138, 0)');
+      grad.addColorStop(0.65, '#facc15');
       grad.addColorStop(1, '#ffffff');
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 3.6;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-14, 0);
-      ctx.lineTo(5, 0);
-      ctx.stroke();
-    } else if (pr.kind === 'apc') {
-      // Punchy Autocannon glowing armor-piercing round
-      const grad = ctx.createLinearGradient(-18, 0, 8, 0);
-      grad.addColorStop(0, 'rgba(251, 146, 60, 0)');
-      grad.addColorStop(0.5, isMine ? '#38bdf8' : '#f97316');
-      grad.addColorStop(1, '#fef08a');
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 5.4;
+      ctx.lineWidth = 2.8;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-18, 0);
-      ctx.lineTo(7, 0);
+      ctx.lineTo(5, 0);
       ctx.stroke();
 
-      ctx.fillStyle = '#ffffff';
+      // Pointed brass copper rifle bullet head
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#92400e';
+      ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.ellipse(5, 0, 4.5, 2.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Heavy Tank Cannon Shell with roaring plasma-fire wake!
-      const grad = ctx.createLinearGradient(-26, 0, 10, 0);
-      grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
-      grad.addColorStop(0.55, '#f97316');
-      grad.addColorStop(1, '#fef08a');
-      ctx.strokeStyle = grad;
-      ctx.lineWidth = 8.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-26, 0);
-      ctx.lineTo(8, 0);
-      ctx.stroke();
-
-      // Solid steel warhead shell
-      ctx.fillStyle = isMine ? '#fde047' : '#ef4444';
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(11, 0);
-      ctx.lineTo(3, -5.2);
-      ctx.lineTo(-7, -4.5);
-      ctx.lineTo(-7, 4.5);
-      ctx.lineTo(3, 5.2);
+      ctx.moveTo(8, 0);
+      ctx.lineTo(1, -2.3);
+      ctx.lineTo(-4, -2.1);
+      ctx.lineTo(-4, 2.1);
+      ctx.lineTo(1, 2.3);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+    } else if (pr.kind === 'apc') {
+      // 2. ARMORED APC AUTOCANNON SHELL: Distinct electric-cyan / neon-sky finned armor-piercing bolt!
+      const boltCol = isMine ? '#38bdf8' : '#f43f5e';
+      const coreCol = isMine ? '#e0f2fe' : '#ffe4e6';
+
+      // Glowing outer energy wake
+      const grad = ctx.createLinearGradient(-22, 0, 10, 0);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+      grad.addColorStop(0.55, boltCol);
+      grad.addColorStop(1, '#ffffff');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 6.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-22, 0);
+      ctx.lineTo(8, 0);
+      ctx.stroke();
+
+      // Trailing sonic air-ring
+      ctx.strokeStyle = coreCol;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(-9, 0, 2.2, 5.2, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Metallic finned armor-piercing autocannon dart
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(-8, -4.2);
+      ctx.lineTo(-2, -2.4);
+      ctx.lineTo(-2, 2.4);
+      ctx.lineTo(-8, 4.2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = coreCol;
+      ctx.strokeStyle = boltCol;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(3, -3.8);
+      ctx.lineTo(-6, -3.2);
+      ctx.lineTo(-6, 3.2);
+      ctx.lineTo(3, 3.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // 3. MAIN BATTLE TANK CANNON SHELL: Massive fiery heavy artillery shell + fireball & shockwave!
+      // Roaring fiery plasma wake
+      const grad = ctx.createLinearGradient(-34, 0, 12, 0);
+      grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
+      grad.addColorStop(0.35, 'rgba(239, 68, 68, 0.72)');
+      grad.addColorStop(0.75, '#f97316');
+      grad.addColorStop(1, '#fef08a');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-34, 0);
+      ctx.lineTo(9, 0);
+      ctx.stroke();
+
+      // Glowing nose fireball aura
+      const aura = ctx.createRadialGradient(5, 0, 2, 5, 0, 14);
+      aura.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+      aura.addColorStop(0.45, 'rgba(251, 146, 60, 0.65)');
+      aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(5, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sonic shock-cone arc around heavy cannon shell
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(4, 0, 10.5, -0.95, 0.95);
+      ctx.stroke();
+
+      // Massive dark-steel & gold-banded artillery warhead
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(5, -6.2);
+      ctx.lineTo(-9, -5.6);
+      ctx.lineTo(-9, 5.6);
+      ctx.lineTo(5, 6.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright brass copper driving band + hot white nose tip
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-5, -5.2, 4, 10.4);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(7, -3.6);
+      ctx.lineTo(7, 3.6);
+      ctx.closePath();
+      ctx.fill();
     }
 
     ctx.restore();
@@ -2916,23 +3004,53 @@ window.BattleEngine = (() => {
       ctx.save();
       ctx.translate(rx, ry);
       ctx.rotate(angle);
-      // Rocket flame tail
+      // 4. MLRS MULTI-ROCKET MISSILE: Sleek white-and-crimson finned missile with roaring thruster jet!
+      // Fiery dual-layer rocket thruster flame
       ctx.fillStyle = '#f97316';
       ctx.beginPath();
-      ctx.moveTo(-6, -3);
-      ctx.lineTo(-18, 0);
-      ctx.lineTo(-6, 3);
+      ctx.moveTo(-9, -3.8);
+      ctx.lineTo(-24, 0);
+      ctx.lineTo(-9, 3.8);
       ctx.closePath();
       ctx.fill();
-      // Rocket body
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(-7, -2.5, 13, 5);
-      // Red/gold warhead tip
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(-9, -2);
+      ctx.lineTo(-17, 0);
+      ctx.lineTo(-9, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Swept-back missile stabilizer tail fins
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(-9, -2.6);
+      ctx.lineTo(-12.5, -6.2);
+      ctx.lineTo(-5, -2.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-9, 2.6);
+      ctx.lineTo(-12.5, 6.2);
+      ctx.lineTo(-5, 2.6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp white rocket fuselage with dark band
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
+      ctx.fillRect(-9, -2.8, 16, 5.6);
+      ctx.strokeRect(-9, -2.8, 16, 5.6);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-2, -2.5, 3, 5);
+
+      // Bright crimson pointed missile warhead nosecone
       ctx.fillStyle = '#ef4444';
       ctx.beginPath();
-      ctx.moveTo(6, -2.5);
-      ctx.lineTo(12, 0);
-      ctx.lineTo(6, 2.5);
+      ctx.moveTo(7, -3);
+      ctx.lineTo(15, 0);
+      ctx.lineTo(7, 3);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -3076,38 +3194,37 @@ window.BattleEngine = (() => {
     ctx.restore();
   }
 
-  function drawChargeRing(ctx, x, y, progress, highlight, remSec) {
+  function drawChargeRing(ctx, x, y, progress, highlight, remSec, uRad = 20) {
     ctx.save();
-    const r = 34;
+    const r = uRad + 11;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
-    ctx.lineWidth = 5.5;
+    ctx.lineWidth = 5;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress));
     ctx.strokeStyle = highlight ? '#4ade80' : '#facc15';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4.6;
     ctx.lineCap = 'round';
     ctx.stroke();
 
     if (highlight) {
-      // Crisp countdown seconds indicator while charging!
       const txt = `${remSec.toFixed(1)}s`;
-      ctx.font = '900 10px "Noto Sans KR", sans-serif';
-      const tw = ctx.measureText(txt).width + 10;
+      ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
+      const tw = ctx.measureText(txt).width + 9;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(x + 24, y - 9, tw, 16, 6);
+      ctx.roundRect(x + uRad + 6, y - 8, tw, 15, 6);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fef08a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(txt, x + 24 + tw / 2, y - 1);
+      ctx.fillText(txt, x + uRad + 6 + tw / 2, y - 0.5);
     }
     ctx.restore();
   }
