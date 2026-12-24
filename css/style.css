@@ -478,16 +478,16 @@ html[lang="en"], html[lang="es"] {
   transform: translateY(-1px);
 }
 
-.camo-card.active[data-camo="cobalt"] {
+.camo-card.active[data-hero="vanguard"] {
   border-color: #2563eb;
   background: linear-gradient(135deg, #eff6ff, #dbeafe);
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22);
 }
 
-.camo-card.active[data-camo="olive"] {
-  border-color: #3f6d37;
-  background: linear-gradient(135deg, #f0fdf4, #dcfce7);
-  box-shadow: 0 4px 12px rgba(63, 109, 55, 0.22);
+.camo-card.active[data-hero="titan"] {
+  border-color: #ca8a04;
+  background: linear-gradient(135deg, #fefce8, #fef08a);
+  box-shadow: 0 4px 12px rgba(202, 138, 4, 0.26);
 }
 
 .camo-mini-canvas {

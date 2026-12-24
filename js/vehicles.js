@@ -1,92 +1,149 @@
 /**
- * Battle World — Distinct, Sleek & Stylish Unmanned World War Vehicles Renderer
- * ZERO humans anywhere! Animated rotating wheels / caterpillar tank treads.
+ * Battle World — Unmanned World War Vehicles, 2 Hero Tanks & 30 Level-Coded Enemy Palettes
+ * ZERO humans anywhere! Animated wheels & caterpillar treads.
  *
- * Unmistakable Silhouettes & Progressive Size Hierarchy (~10% smaller overall):
- *  1. light (Smallest, scale 0.78) — 경량차량: Sporty narrow pointed 4x4 buggy with 4 wide exposed off-road wheels, V-chevron hood & slim twin-barrel MG
- *  2. apc   (2nd,      scale 0.90) — 장갑차:   Sleek elongated wedge-nosed 8x8 armored cruiser with 8 wheels, bright silver diagonal armor stripes & compact autocannon turret
- *  3. tank  (3rd,      scale 1.02) — 전차:     Broad heavy tracked Main Battle Tank with thick exposed treads, golden star turret & extra-long cannon barrel with heavy muzzle brake
- *  4. mlrs  (Largest,  scale 1.15) — 다연장로켓: Massive heavy artillery carrier with forward cab, yellow-black hazard rails & huge tilted 9-tube glowing missile pod
+ * Scales (+10% larger than prior pass, with Hero Tank noticeably larger & unmistakable):
+ *  - light:     0.82 (AI scout buggy)
+ *  - apc:       0.94 (AI 8x8 armored cruiser)
+ *  - tank (AI): 1.07 (Level-colored AI Main Battle Tank)
+ *  - mlrs:      1.20 (Fixed corner Special Artillery Battery)
+ *  - heroTank:  1.24 (User's Protagonist Hero Tank — 'vanguard' OR 'titan'!)
  */
 window.BattleVehicles = (() => {
   const UNIT_TYPES = ['light', 'apc', 'tank', 'mlrs'];
   const OBSTACLE_TYPES = ['sandbag_wall', 'bunker', 'hedgehog', 'ammo_crates', 'stone_ruin'];
 
-  // Clear progressive visual size hierarchy (further 5% smaller overall)
   const UNIT_SCALE = {
-    light: 0.74, // Smallest
-    apc:   0.85, // 2nd
-    tank:  0.97, // 3rd
-    mlrs:  1.09  // Largest
+    light: 0.82,
+    apc:   0.94,
+    tank:  1.07,
+    mlrs:  1.20
   };
+  const HERO_TANK_SCALE = 1.24;
 
-  // Matching proportional collision radii for accurate hits & nimble scout dodging
   const UNIT_RADIUS = {
-    light: 15,
-    apc:   18,
-    tank:  20,
-    mlrs:  23
+    light: 17,
+    apc:   20,
+    tank:  22,
+    mlrs:  25
+  };
+  const HERO_TANK_RADIUS = 25;
+
+  // 30 Distinct Level-Coded Enemy Armor Palettes (Stages 1~30, cycling across Tiers 1~4!)
+  const STAGE_ENEMY_PALETTES = [
+    { hullMain: '#b91c1c', hullLight: '#f87171', hullDark: '#450a0a', turret: '#dc2626', turretTop: '#fca5a5', accent: '#fbbf24' }, // 1. 국경 레드
+    { hullMain: '#c2410c', hullLight: '#fb923c', hullDark: '#431407', turret: '#ea580c', turretTop: '#fdba74', accent: '#fde047' }, // 2. 노르망디 오렌지
+    { hullMain: '#a16207', hullLight: '#facc15', hullDark: '#422006', turret: '#ca8a04', turretTop: '#fef08a', accent: '#f97316' }, // 3. 아르덴 앰버
+    { hullMain: '#b45309', hullLight: '#fbbf24', hullDark: '#451a03', turret: '#d97706', turretTop: '#fde68a', accent: '#ef4444' }, // 4. 사막의 여우 샌드골드
+    { hullMain: '#9f1239', hullLight: '#fb7185', hullDark: '#4c0519', turret: '#e11d48', turretTop: '#fda4af', accent: '#fde047' }, // 5. 강철 크림슨
+    { hullMain: '#86198f', hullLight: '#e879f9', hullDark: '#4a044e', turret: '#a21caf', turretTop: '#f0abfc', accent: '#facc15' }, // 6. 붉은 참호 마젠타
+    { hullMain: '#6b21a8', hullLight: '#c084fc', hullDark: '#3b0764', turret: '#7e22ce', turretTop: '#d8b4fe', accent: '#fbbf24' }, // 7. 라인강 퍼플
+    { hullMain: '#5b21b6', hullLight: '#a78bfa', hullDark: '#2e1065', turret: '#6d28d9', turretTop: '#c4b5fd', accent: '#f43f5e' }, // 8. 발지 바이올렛
+    { hullMain: '#3730a3', hullLight: '#818cf8', hullDark: '#1e1b4b', turret: '#4338ca', turretTop: '#a5b4fc', accent: '#fb923c' }, // 9. 철벽 인디고
+    { hullMain: '#475569', hullLight: '#94a3b8', hullDark: '#0f172a', turret: '#64748b', turretTop: '#cbd5e1', accent: '#ef4444' }, // 10. 폭풍 스틸그레이
+    { hullMain: '#78716c', hullLight: '#d6d3d1', hullDark: '#292524', turret: '#a8a29e', turretTop: '#e7e5e4', accent: '#f97316' }, // 11. 엘 알라메인 데저트스톤
+    { hullMain: '#4d7c0f', hullLight: '#a3e635', hullDark: '#1a2e05', turret: '#65a30d', turretTop: '#bef264', accent: '#ef4444' }, // 12. 쿠르스크 올리브라임
+    { hullMain: '#15803d', hullLight: '#4ade80', hullDark: '#052e16', turret: '#16a34a', turretTop: '#86efac', accent: '#facc15' }, // 13. 몬테카시노 정글그린
+    { hullMain: '#0f766e', hullLight: '#2dd4bf', hullDark: '#042f2e', turret: '#0d9488', turretTop: '#5eead4', accent: '#fb7185' }, // 14. 던케르크 틸
+    { hullMain: '#0e7490', hullLight: '#22d3ee', hullDark: '#083344', turret: '#0891b2', turretTop: '#67e8f9', accent: '#f97316' }, // 15. 바르바로사 프로스트
+    { hullMain: '#9a3412', hullLight: '#fdba74', hullDark: '#431407', turret: '#c2410c', turretTop: '#fed7aa', accent: '#38bdf8' }, // 16. 오버로드 브론즈
+    { hullMain: '#be123c', hullLight: '#fda4af', hullDark: '#4c0519', turret: '#e11d48', turretTop: '#fecdd3', accent: '#fde047' }, // 17. 마켓가든 루비
+    { hullMain: '#854d0e', hullLight: '#fde047', hullDark: '#422006', turret: '#a16207', turretTop: '#fef08a', accent: '#ef4444' }, // 18. 시칠리아 오커
+    { hullMain: '#334155', hullLight: '#cbd5e1', hullDark: '#020617', turret: '#475569', turretTop: '#e2e8f0', accent: '#f43f5e' }, // 19. 스탈린 다크아이언
+    { hullMain: '#7f1d1d', hullLight: '#ef4444', hullDark: '#2b0505', turret: '#991b1b', turretTop: '#f87171', accent: '#facc15' }, // 20. 베를린 다크레드
+    { hullMain: '#52525b', hullLight: '#facc15', hullDark: '#18181b', turret: '#71717a', turretTop: '#fde047', accent: '#ef4444' }, // 21. 타이거 차콜골드
+    { hullMain: '#dc2626', hullLight: '#fbbf24', hullDark: '#450a0a', turret: '#ea580c', turretTop: '#fef08a', accent: '#ffffff' }, // 22. 불사조 피닉스
+    { hullMain: '#1e3a8a', hullLight: '#60a5fa', hullDark: '#172554', turret: '#1d4ed8', turretTop: '#93c5fd', accent: '#f43f5e' }, // 23. 독수리 네이비
+    { hullMain: '#7c2d12', hullLight: '#fb923c', hullDark: '#290d05', turret: '#9a3412', turretTop: '#fde047', accent: '#38bdf8' }, // 24. 썬더볼트 코퍼
+    { hullMain: '#1f2937', hullLight: '#9ca3af', hullDark: '#030712', turret: '#374151', turretTop: '#f3f4f6', accent: '#dc2626' }, // 25. 아이언 크로스 블랙
+    { hullMain: '#3f3f46', hullLight: '#38bdf8', hullDark: '#09090b', turret: '#52525b', turretTop: '#7dd3fc', accent: '#f43f5e' }, // 26. 스틸 레인 네온
+    { hullMain: '#701a75', hullLight: '#f472b6', hullDark: '#2e0530', turret: '#86198f', turretTop: '#f9a8d4', accent: '#fde047' }, // 27. 발키리 로열플럼
+    { hullMain: '#18181b', hullLight: '#eab308', hullDark: '#000000', turret: '#27272a', turretTop: '#fde047', accent: '#ef4444' }, // 28. 최후의 보루 옵시디언골드
+    { hullMain: '#991b1b', hullLight: '#fb923c', hullDark: '#1f0404', turret: '#b91c1c', turretTop: '#fde047', accent: '#fef08a' }, // 29. 제국 근위 마그마
+    { hullMain: '#111827', hullLight: '#f43f5e', hullDark: '#030712', turret: '#9f1239', turretTop: '#fde047', accent: '#ffffff' }  // 30. 최종 세계대전 슈프림
+  ];
+
+  // Allied AI support units palette (clean tactical teal-slate so Hero Tank stands out!)
+  const ALLY_SUPPORT_PALETTE = {
+    hullMain: '#2b6cb0',
+    hullLight: '#63b3ed',
+    hullDark: '#1a365d',
+    turret: '#3182ce',
+    turretTop: '#90cdf4',
+    accent: '#facc15',
+    trim: '#e2e8f0',
+    visor: '#0f172a',
+    visorGlow: '#38bdf8',
+    ring: 'rgba(56, 189, 248, 0.82)',
+    stripe: '#e0f2fe',
+    rocketTip: '#fb923c',
+    scoutAccent: '#22d3ee'
   };
 
-  const PALETTES = {
-    ally_cobalt: {
-      hullMain: '#2563eb',
-      hullLight: '#60a5fa',
+  // Two distinct, super-stylish User Hero Tank themes!
+  const HERO_TANK_THEMES = {
+    vanguard: {
+      name: '발키리 스틸',
+      hullMain: '#1d4ed8',
+      hullLight: '#93c5fd',
+      hullMid: '#2563eb',
       hullDark: '#172554',
-      turret: '#3b82f6',
-      turretTop: '#93c5fd',
-      accent: '#facc15',
-      trim: '#e2e8f0',
-      visor: '#0f172a',
-      visorGlow: '#38bdf8',
-      ring: 'rgba(59, 130, 246, 0.85)',
-      stripe: '#e0f2fe',
-      rocketTip: '#fb923c',
-      scoutAccent: '#22d3ee'
+      armorPlate: '#f8fafc',
+      turretMain: '#1e40af',
+      turretTop: '#bfdbfe',
+      gold: '#fde047',
+      goldDeep: '#d97706',
+      coreGlow: '#38bdf8',
+      ring: '#38bdf8'
     },
-    ally_olive: {
-      hullMain: '#3f6d37',
-      hullLight: '#76b065',
-      hullDark: '#1b3317',
-      turret: '#4d8242',
-      turretTop: '#a3d696',
-      accent: '#facc15',
-      trim: '#eef2e3',
-      visor: '#0f1a0f',
-      visorGlow: '#86efac',
-      ring: 'rgba(34, 197, 94, 0.85)',
-      stripe: '#ecfccb',
-      rocketTip: '#f97316',
-      scoutAccent: '#bef264'
-    },
-    enemy_crimson: {
-      hullMain: '#b91c1c',
-      hullLight: '#f87171',
-      hullDark: '#450a0a',
-      turret: '#dc2626',
-      turretTop: '#fca5a5',
-      accent: '#fbbf24',
+    titan: {
+      name: '타이탄 골드',
+      hullMain: '#14532d',
+      hullLight: '#86efac',
+      hullMid: '#15803d',
+      hullDark: '#052e16',
+      armorPlate: '#fef3c7',
+      turretMain: '#166534',
+      turretTop: '#bbf7d0',
+      gold: '#facc15',
+      goldDeep: '#b45309',
+      coreGlow: '#4ade80',
+      ring: '#facc15'
+    }
+  };
+
+  function getStageEnemyPalette(stageNum = 1) {
+    const idx = (Math.max(1, Number(stageNum) || 1) - 1) % STAGE_ENEMY_PALETTES.length;
+    const base = STAGE_ENEMY_PALETTES[idx];
+    return {
+      ...base,
       trim: '#f3e8e2',
-      visor: '#1c0a0a',
+      visor: '#180a0a',
       visorGlow: '#fb7185',
       ring: 'rgba(239, 68, 68, 0.88)',
       stripe: '#fee2e2',
       rocketTip: '#fde047',
       scoutAccent: '#fb923c'
-    }
-  };
-
-  function getPalette(isAlly, camo = 'cobalt') {
-    if (!isAlly) return PALETTES.enemy_crimson;
-    return camo === 'olive' ? PALETTES.ally_olive : PALETTES.ally_cobalt;
+    };
   }
 
-  function getUnitScale(unitType) {
-    return UNIT_SCALE[unitType] || 0.95;
+  function getPalette(isAlly, stageNum = 1) {
+    if (!isAlly) return getStageEnemyPalette(stageNum);
+    return ALLY_SUPPORT_PALETTE;
   }
 
-  function getUnitRadius(unitType) {
-    return UNIT_RADIUS[unitType] || 20;
+  function getHeroTheme(heroTankStyle = 'vanguard') {
+    return heroTankStyle === 'titan' ? HERO_TANK_THEMES.titan : HERO_TANK_THEMES.vanguard;
+  }
+
+  function getUnitScale(unitType, isHeroTank = false) {
+    if (isHeroTank) return HERO_TANK_SCALE;
+    return UNIT_SCALE[unitType] || 1.0;
+  }
+
+  function getUnitRadius(unitType, isHeroTank = false) {
+    if (isHeroTank) return HERO_TANK_RADIUS;
+    return UNIT_RADIUS[unitType] || 21;
   }
 
   function roundedRectPath(ctx, x, y, w, h, r) {
@@ -111,7 +168,6 @@ window.BattleVehicles = (() => {
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
-    // Animated scrolling tire treads
     const step = 3.6;
     const offset = ((phase * 3.5) % step + step) % step;
     ctx.strokeStyle = '#64748b';
@@ -130,7 +186,7 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
-  function drawTankTrack(ctx, x, y, w, h, phase) {
+  function drawTankTrack(ctx, x, y, w, h, phase, goldLinks = false) {
     ctx.save();
     ctx.translate(x, y);
     roundedRectPath(ctx, -w / 2, -h / 2, w, h, 3.2);
@@ -140,14 +196,13 @@ window.BattleVehicles = (() => {
     grad.addColorStop(1, '#11161b');
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = '#090d11';
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = goldLinks ? '#d97706' : '#090d11';
+    ctx.lineWidth = goldLinks ? 1.5 : 1.4;
     ctx.stroke();
 
-    // Bold rolling steel caterpillar links
     const linkGap = 4.6;
     const offset = ((phase * 4.0) % linkGap + linkGap) % linkGap;
-    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeStyle = goldLinks ? '#fde047' : '#94a3b8';
     ctx.lineWidth = 1.4;
     for (let ty = -h / 2 + 2 + offset; ty < h / 2 - 1.5; ty += linkGap) {
       ctx.beginPath();
@@ -156,15 +211,259 @@ window.BattleVehicles = (() => {
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = goldLinks ? '#facc15' : '#cbd5e1';
     ctx.fillRect(-w / 2 + 1.5, -h / 2 + 1.2, w - 3, 2.2);
     ctx.fillRect(-w / 2 + 1.5, h / 2 - 3.4, w - 3, 2.2);
     ctx.restore();
   }
 
-  // ==================== 1. LIGHT RECON BUGGY (경량차량 · 제일 작음 · 날렵한 4륜 정찰 버기) ====================
+  // ==================== HERO TANK 1: VALKYRIE STEEL (발키리 스틸 전차) ====================
+  function drawHeroTankVanguard(ctx, theme, phase, aimAngle, recoil, isReady) {
+    // Gleaming armored wide hero treads with subtle gold trim
+    drawTankTrack(ctx, -19.5, 0, 10.6, 47, phase, true);
+    drawTankTrack(ctx,  19.5, 0, 10.6, 47, phase, true);
+
+    // Sleek futuristic-military sloped angled white & royal-cobalt composite hull
+    const hullGrad = ctx.createLinearGradient(-17, -23, 17, 23);
+    hullGrad.addColorStop(0, theme.hullLight);
+    hullGrad.addColorStop(0.45, theme.hullMid);
+    hullGrad.addColorStop(1, theme.hullDark);
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-11, -23);
+    ctx.lineTo(11, -23);
+    ctx.lineTo(17, -15);
+    ctx.lineTo(17, 17);
+    ctx.lineTo(12.5, 22.5);
+    ctx.lineTo(-12.5, 22.5);
+    ctx.lineTo(-17, 17);
+    ctx.lineTo(-17, -15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crisp Pearl-White Winged Reactive Side Armor Skirts (unmistakable Hero silhouette!)
+    ctx.fillStyle = theme.armorPlate;
+    ctx.strokeStyle = theme.hullDark;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-16.5, -13); ctx.lineTo(-12.5, -16); ctx.lineTo(-12.5, 16); ctx.lineTo(-16.5, 13); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(16.5, -13); ctx.lineTo(12.5, -16); ctx.lineTo(12.5, 16); ctx.lineTo(16.5, 13); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Front Gold Chevron Armor Guard & Glowing Sapphire LED Headlights
+    ctx.strokeStyle = theme.gold;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -17.5);
+    ctx.lineTo(0, -21.5);
+    ctx.lineTo(8.5, -17.5);
+    ctx.stroke();
+
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(-13.5, -19.5, 4.5, 2.5);
+    ctx.fillRect(9, -19.5, 4.5, 2.5);
+
+    // Rear glowing twin thruster vents
+    ctx.fillStyle = '#0f172a';
+    roundedRectPath(ctx, -10.5, 15.5, 8.5, 5, 1.5);
+    ctx.fill();
+    roundedRectPath(ctx, 2, 15.5, 8.5, 5, 1.5);
+    ctx.fill();
+    ctx.fillStyle = theme.coreGlow;
+    ctx.fillRect(-8.5, 17, 4.5, 2);
+    ctx.fillRect(4, 17, 4.5, 2);
+
+    // Hero Sleek Angular Winged Turret & Rail-Reinforced Main Cannon
+    ctx.save();
+    ctx.translate(0, -1);
+    ctx.rotate(aimAngle);
+    const recY = recoil * 7.8;
+
+    // Reinforced Sleek Pearl-Steel & Gold Rail Cannon!
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-4.6, -42 + recY, 9.2, 29);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-2.6, -43 + recY, 5.2, 30);
+    // Glowing cyan barrel energy channel
+    ctx.fillStyle = isReady ? '#4ade80' : theme.coreGlow;
+    ctx.fillRect(-1.1, -39 + recY, 2.2, 21);
+    // Gold bore sleeve mid-barrel
+    ctx.fillStyle = theme.gold;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1;
+    roundedRectPath(ctx, -5.8, -29 + recY, 11.6, 8, 2.4);
+    ctx.fill(); ctx.stroke();
+    // Sleek Gold-Tipped Muzzle Brake
+    ctx.fillStyle = '#1e293b';
+    roundedRectPath(ctx, -6.8, -46 + recY, 13.6, 6, 1.8);
+    ctx.fill();
+    ctx.fillStyle = isReady ? '#4ade80' : theme.gold;
+    ctx.fillRect(-5.2, -44 + recY, 10.4, 2.4);
+
+    // Sculpted Winged Diamond Hero Turret
+    const tGrad = ctx.createLinearGradient(-15, -15, 15, 14);
+    tGrad.addColorStop(0, '#ffffff');
+    tGrad.addColorStop(0.28, theme.turretTop);
+    tGrad.addColorStop(0.65, theme.turretMain);
+    tGrad.addColorStop(1, theme.hullDark);
+    ctx.fillStyle = tGrad;
+    ctx.strokeStyle = theme.gold;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(0, -16 + recY);
+    ctx.lineTo(10, -12 + recY);
+    ctx.lineTo(16, -2 + recY);
+    ctx.lineTo(12, 13 + recY);
+    ctx.lineTo(0, 15.5 + recY);
+    ctx.lineTo(-12, 13 + recY);
+    ctx.lineTo(-16, -2 + recY);
+    ctx.lineTo(-10, -12 + recY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing Golden Commander Star & Sapphire Core Crest on Turret Roof
+    ctx.fillStyle = theme.gold;
+    drawMiniStar(ctx, 0, 1.5 + recY, 7.2);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 1.5 + recY, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Closed sleek optic sensor array (ZERO humans!)
+    ctx.fillStyle = '#0f172a';
+    roundedRectPath(ctx, -6, -10.5 + recY, 12, 3.6, 1.6);
+    ctx.fill();
+    ctx.fillStyle = theme.coreGlow;
+    ctx.fillRect(-4.2, -9.5 + recY, 8.4, 1.6);
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, 0, -48, 20 * recoil, '#ffffff', '#38bdf8');
+    }
+    ctx.restore();
+  }
+
+  // ==================== HERO TANK 2: TITAN GOLD (타이탄 골드 전차) ====================
+  function drawHeroTankTitan(ctx, theme, phase, aimAngle, recoil, isReady) {
+    // Extra-broad Heavy Emperor Tracks with Gold Links
+    drawTankTrack(ctx, -20, 0, 11, 47, phase, true);
+    drawTankTrack(ctx,  20, 0, 11, 47, phase, true);
+
+    // Majestic Heavy Imperial Emerald-Gold Beveled Hull (distinct broad hexagonal powerhouse!)
+    const hullGrad = ctx.createLinearGradient(-17, -22, 17, 22);
+    hullGrad.addColorStop(0, theme.hullLight);
+    hullGrad.addColorStop(0.5, theme.hullMid);
+    hullGrad.addColorStop(1, theme.hullDark);
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = theme.gold;
+    ctx.lineWidth = 1.9;
+    roundedRectPath(ctx, -16.5, -22, 33, 44, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // Burnished Champagne-Gold Shoulder Armor Plates (distinct imperial look!)
+    ctx.fillStyle = theme.armorPlate;
+    ctx.strokeStyle = theme.goldDeep;
+    ctx.lineWidth = 1.2;
+    roundedRectPath(ctx, -15, -20, 9.5, 10, 2.5);
+    ctx.fill(); ctx.stroke();
+    roundedRectPath(ctx, 5.5, -20, 9.5, 10, 2.5);
+    ctx.fill(); ctx.stroke();
+
+    // Front heavy twin gold bumper rams
+    ctx.fillStyle = theme.gold;
+    ctx.fillRect(-13, -23.5, 7, 3);
+    ctx.fillRect(6, -23.5, 7, 3);
+
+    // Rear imperial twin gold exhaust stacks
+    ctx.fillStyle = '#0f172a';
+    roundedRectPath(ctx, -12, 14.5, 24, 5.5, 2);
+    ctx.fill();
+    ctx.fillStyle = theme.gold;
+    ctx.fillRect(-9.5, 16, 6, 2.5);
+    ctx.fillRect(3.5, 16, 6, 2.5);
+
+    // Broad Crowned Imperial Turret & Heavy Gold-Ringed Siege Cannon
+    ctx.save();
+    ctx.translate(0, -1);
+    ctx.rotate(aimAngle);
+    const recY = recoil * 8.0;
+
+    // Thick Heavy Gold-Banded Siege Cannon Barrel
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(-5, -41 + recY, 10, 28);
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(-2.8, -42 + recY, 5.6, 29);
+    // Double gold collar rings
+    ctx.fillStyle = theme.goldDeep;
+    ctx.fillRect(-5.6, -24 + recY, 11.2, 4.5);
+    ctx.fillRect(-5.6, -33 + recY, 11.2, 4.5);
+    // Crowned Heavy Muzzle Brake
+    ctx.fillStyle = '#0f172a';
+    roundedRectPath(ctx, -7.2, -46 + recY, 14.4, 6.2, 1.8);
+    ctx.fill();
+    ctx.fillStyle = isReady ? '#4ade80' : '#facc15';
+    ctx.fillRect(-5.5, -44 + recY, 11, 2.4);
+
+    // Iconic Rounded-Octagon Crowned Hero Turret
+    const tGrad = ctx.createRadialGradient(-3, -4 + recY, 2, 0, 0 + recY, 17);
+    tGrad.addColorStop(0, '#fef9c3');
+    tGrad.addColorStop(0.35, theme.turretTop);
+    tGrad.addColorStop(0.75, theme.turretMain);
+    tGrad.addColorStop(1, theme.hullDark);
+    ctx.fillStyle = tGrad;
+    ctx.strokeStyle = theme.gold;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-7, -14.5 + recY);
+    ctx.lineTo(7, -14.5 + recY);
+    ctx.lineTo(15.5, -6 + recY);
+    ctx.lineTo(15.5, 6 + recY);
+    ctx.lineTo(9.5, 14 + recY);
+    ctx.lineTo(-9.5, 14 + recY);
+    ctx.lineTo(-15.5, 6 + recY);
+    ctx.lineTo(-15.5, -6 + recY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Side golden reactive turret cheek shields
+    ctx.fillStyle = theme.gold;
+    ctx.fillRect(-16.5, -4 + recY, 3, 9);
+    ctx.fillRect(13.5, -4 + recY, 3, 9);
+
+    // Imperial Crown-Star Emblem + Glowing Emerald Core!
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 0.9;
+    drawMiniStar(ctx, 0, 1 + recY, 7.6);
+    ctx.stroke();
+    ctx.fillStyle = theme.coreGlow;
+    ctx.beginPath();
+    ctx.arc(0, 1 + recY, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sealed armored sensor bar (ZERO humans)
+    ctx.fillStyle = '#0f172a';
+    roundedRectPath(ctx, -5.5, -10.5 + recY, 11, 3.4, 1.4);
+    ctx.fill();
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(-3.8, -9.6 + recY, 7.6, 1.5);
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, 0, -48, 21 * recoil, '#ffffff', '#facc15');
+    }
+    ctx.restore();
+  }
+
+  // ==================== 1. LIGHT RECON BUGGY (AI 경량차량 · 4륜 정찰 버기) ====================
   function drawLightVehicle(ctx, pal, phase, aimAngle, recoil, isReady) {
-    // Exposed suspension axles connecting wide chunky off-road wheels!
     ctx.strokeStyle = '#475569';
     ctx.lineWidth = 3.2;
     ctx.beginPath();
@@ -172,13 +471,11 @@ window.BattleVehicles = (() => {
     ctx.moveTo(-16,  11.5); ctx.lineTo(16,  11.5);
     ctx.stroke();
 
-    // 4 oversized exposed off-road scout buggy tires sticking out cleanly
     drawRubberWheel(ctx, -16.5, -10.5, 6.8, 12.2, phase);
     drawRubberWheel(ctx,  16.5, -10.5, 6.8, 12.2, phase);
     drawRubberWheel(ctx, -16.5,  11.5, 6.8, 12.2, phase);
     drawRubberWheel(ctx,  16.5,  11.5, 6.8, 12.2, phase);
 
-    // Sleek narrow pointed dart/diamond recon chassis (totally distinct from boxy vehicles!)
     const hullGrad = ctx.createLinearGradient(-11, -21, 11, 19);
     hullGrad.addColorStop(0, pal.hullLight);
     hullGrad.addColorStop(0.55, pal.hullMain);
@@ -187,7 +484,7 @@ window.BattleVehicles = (() => {
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(0, -22.5);       // Sharp aerodynamic nose tip!
+    ctx.moveTo(0, -22.5);
     ctx.lineTo(9.5, -13.5);
     ctx.lineTo(11.5, -2);
     ctx.lineTo(10.5, 16);
@@ -200,7 +497,6 @@ window.BattleVehicles = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Bright Scout V-Chevron stripe on pointed nose (instant visual ID!)
     ctx.strokeStyle = pal.scoutAccent;
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
@@ -210,14 +506,12 @@ window.BattleVehicles = (() => {
     ctx.lineTo(5.5, -12.5);
     ctx.stroke();
 
-    // Dual bright LED scout headlights on front fenders
     ctx.fillStyle = '#fef08a';
     ctx.beginPath();
     ctx.arc(-6.5, -16.5, 2.0, 0, Math.PI * 2);
     ctx.arc(6.5, -16.5, 2.0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Compact curved autonomous sensor visor (completely sealed — ZERO humans!)
     ctx.fillStyle = pal.visor;
     ctx.strokeStyle = pal.trim;
     ctx.lineWidth = 1.0;
@@ -232,30 +526,15 @@ window.BattleVehicles = (() => {
     ctx.fillStyle = pal.visorGlow;
     ctx.fillRect(-3.8, -7.2, 7.6, 1.5);
 
-    // Twin chrome rear turbo exhaust pipes
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(-5.5, 18.5, 2.6, 3.5);
     ctx.fillRect(2.9, 18.5, 2.6, 3.5);
 
-    // Whip radio antenna on left rear
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(-7.5, 14);
-    ctx.lineTo(-11, 22);
-    ctx.stroke();
-    ctx.fillStyle = pal.accent;
-    ctx.beginPath();
-    ctx.arc(-11, 22, 1.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Slim Twin-Barrel Remote Machine Gun Turret!
     ctx.save();
     ctx.translate(0, 3);
     ctx.rotate(aimAngle);
     const recY = recoil * 3.2;
 
-    // Circular turret base ring
     ctx.fillStyle = '#1e293b';
     ctx.beginPath();
     ctx.arc(0, 0, 6.8, 0, Math.PI * 2);
@@ -264,7 +543,6 @@ window.BattleVehicles = (() => {
     ctx.lineWidth = 1.3;
     ctx.stroke();
 
-    // TWIN slender machine-gun barrels (instantly distinct from APC & Tank!)
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(-3.4, -22.5 + recY, 2.1, 18);
     ctx.fillRect(1.3, -22.5 + recY, 2.1, 18);
@@ -272,7 +550,6 @@ window.BattleVehicles = (() => {
     ctx.fillRect(-3.7, -24 + recY, 2.7, 2.2);
     ctx.fillRect(1.0, -24 + recY, 2.7, 2.2);
 
-    // Sleek compact gun pod
     ctx.fillStyle = pal.turret;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.2;
@@ -291,16 +568,13 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
-  // ==================== 2. ARMORED APC / IFV (장갑차 · 2번째 크기 · 날렵한 8륜 장갑 순양차) ====================
+  // ==================== 2. ARMORED APC (AI 장갑차 · 8륜 장갑 순양차) ====================
   function drawApcVehicle(ctx, pal, phase, aimAngle, recoil, isReady) {
-    // 8 distinct armored wheels (4 per side!) along an elongated hull!
-    const wyList = [-16.5, -5.5, 5.5, 16.5];
-    wyList.forEach((wy) => {
+    [-16.5, -5.5, 5.5, 16.5].forEach((wy) => {
       drawRubberWheel(ctx, -14.8, wy, 5.4, 8.2, phase);
       drawRubberWheel(ctx,  14.8, wy, 5.4, 8.2, phase);
     });
 
-    // Long, sleek boat-shaped octagonal 8x8 APC armored hull
     const hullGrad = ctx.createLinearGradient(-13, -25, 13, 24);
     hullGrad.addColorStop(0, pal.hullLight);
     hullGrad.addColorStop(0.5, pal.hullMain);
@@ -321,12 +595,10 @@ window.BattleVehicles = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Bright crisp silver-white armored side trim panels (signature APC look!)
     ctx.fillStyle = pal.stripe;
     ctx.fillRect(-11.5, -13, 2.6, 28);
     ctx.fillRect(8.9, -13, 2.6, 28);
 
-    // Front sloped wave-deflector vane (classic amphibious APC detail!)
     ctx.fillStyle = '#e2e8f0';
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 1.1;
@@ -334,7 +606,6 @@ window.BattleVehicles = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Dual narrow armored periscope slits (ZERO humans!)
     ctx.fillStyle = pal.visor;
     ctx.fillRect(-6.8, -17.5, 5.2, 2.6);
     ctx.fillRect(1.6, -17.5, 5.2, 2.6);
@@ -342,7 +613,6 @@ window.BattleVehicles = (() => {
     ctx.fillRect(-5.8, -16.8, 3, 1.3);
     ctx.fillRect(2.6, -16.8, 3, 1.3);
 
-    // Rear armored ramp roof hatch (2 clean rectangular doors)
     ctx.fillStyle = pal.hullDark;
     ctx.strokeStyle = pal.trim;
     ctx.lineWidth = 0.9;
@@ -351,18 +621,15 @@ window.BattleVehicles = (() => {
     roundedRectPath(ctx, 0.8, 12.5, 6.2, 8.5, 1.5);
     ctx.fill(); ctx.stroke();
 
-    // Forward-mounted Sleek Hexagonal Autocannon Turret!
     ctx.save();
     ctx.translate(0, -2.5);
     ctx.rotate(aimAngle);
     const recY = recoil * 4.6;
 
-    // Thick ribbed medium Autocannon barrel with perforated cooling sleeve + twin flash hider
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(-3.6, -27 + recY, 7.2, 16);
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(-2.1, -30.5 + recY, 4.2, 19);
-    // Cooling ribs along barrel
     ctx.strokeStyle = '#334155';
     ctx.lineWidth = 1.2;
     for (let by = -25; by <= -16; by += 3.2) {
@@ -371,12 +638,10 @@ window.BattleVehicles = (() => {
       ctx.lineTo(3.4, by + recY);
       ctx.stroke();
     }
-    // Bright collar muzzle
     ctx.fillStyle = isReady ? '#4ade80' : '#38bdf8';
     roundedRectPath(ctx, -3.4, -32.2 + recY, 6.8, 3.4, 1);
     ctx.fill();
 
-    // Sharp diamond-hex turret housing with metallic rim
     const tGrad = ctx.createLinearGradient(-9, -10, 9, 10);
     tGrad.addColorStop(0, pal.turretTop);
     tGrad.addColorStop(0.55, pal.turret);
@@ -395,14 +660,12 @@ window.BattleVehicles = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Side-mounted AT-sensor optic pod (asymmetric APC look!)
     ctx.fillStyle = '#0f172a';
     roundedRectPath(ctx, 5.2, -5.5 + recY, 5.2, 7.5, 1.5);
     ctx.fill();
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(6.4, -4.2 + recY, 2.8, 2.2);
 
-    // Closed circular turret hatch
     ctx.fillStyle = pal.hullDark;
     ctx.beginPath();
     ctx.arc(-2, 1.5 + recY, 3.5, 0, Math.PI * 2);
@@ -417,13 +680,11 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
-  // ==================== 3. MAIN BATTLE TANK (전차 · 3번째 크기 · 두꺼운 무한궤도 & 긴 주포 & 황금 별) ====================
-  function drawTankVehicle(ctx, pal, phase, aimAngle, recoil, isReady) {
-    // Wide, thick, unmistakable Caterpillar Tank Treads protruding front & back!
-    drawTankTrack(ctx, -18.5, 0, 10.2, 46, phase);
-    drawTankTrack(ctx,  18.5, 0, 10.2, 46, phase);
+  // ==================== 3. STANDARD AI BATTLE TANK (적군 레벨별 색상 전차) ====================
+  function drawStandardTankVehicle(ctx, pal, phase, aimAngle, recoil, isReady) {
+    drawTankTrack(ctx, -18.5, 0, 10.0, 45, phase, false);
+    drawTankTrack(ctx,  18.5, 0, 10.0, 45, phase, false);
 
-    // Broad muscular Main Battle Tank Hull
     const hullGrad = ctx.createLinearGradient(-16, -21, 16, 21);
     hullGrad.addColorStop(0, pal.hullLight);
     hullGrad.addColorStop(0.5, pal.hullMain);
@@ -435,51 +696,43 @@ window.BattleVehicles = (() => {
     ctx.fill();
     ctx.stroke();
 
-    // Heavy armored reactive side fenders with bolt dots
     ctx.fillStyle = '#334155';
     ctx.fillRect(-16, -18, 3.2, 36);
     ctx.fillRect(12.8, -18, 3.2, 36);
 
-    // Front heavy glacis armor wedge + dual glowing tank headlamps
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
     ctx.fillRect(-12, -19, 24, 6.5);
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(-12, -20.5, 4, 2.5);
     ctx.fillRect(8, -20.5, 4, 2.5);
 
-    // Twin rear engine louver vents + external armored fuel drums
     ctx.fillStyle = '#1e293b';
     roundedRectPath(ctx, -11, 13.5, 9.5, 5.5, 1.5);
     ctx.fill();
     roundedRectPath(ctx, 1.5, 13.5, 9.5, 5.5, 1.5);
     ctx.fill();
 
-    // Heavy Iconic MBT Turret + EXTRA-LONG Main Cannon!
     ctx.save();
     ctx.translate(0, -1);
     ctx.rotate(aimAngle);
-    const recY = recoil * 7.5;
+    const recY = recoil * 7.2;
 
-    // Extra-Long Heavy Main Tank Cannon extending far ahead!
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-4.0, -40 + recY, 8.0, 28);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(-2.4, -41 + recY, 4.8, 28);
-    // Iconic bulbous bore evacuator (fume extractor) mid-barrel
+    ctx.fillRect(-3.8, -38 + recY, 7.6, 26);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-2.2, -39 + recY, 4.4, 26);
     ctx.fillStyle = pal.hullDark;
-    ctx.strokeStyle = '#f8fafc';
-    ctx.lineWidth = 1.0;
-    roundedRectPath(ctx, -5.2, -28 + recY, 10.4, 8.5, 2.6);
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 0.9;
+    roundedRectPath(ctx, -4.8, -26 + recY, 9.6, 7.5, 2.2);
     ctx.fill();
     ctx.stroke();
-    // Massive T-shaped Tank Muzzle Brake at the tip!
     ctx.fillStyle = '#0f172a';
-    roundedRectPath(ctx, -6.4, -44 + recY, 12.8, 5.8, 1.6);
+    roundedRectPath(ctx, -6, -42 + recY, 12, 5.4, 1.5);
     ctx.fill();
-    ctx.fillStyle = isReady ? '#4ade80' : '#facc15';
-    ctx.fillRect(-4.8, -42.2 + recY, 9.6, 2.2);
+    ctx.fillStyle = isReady ? '#4ade80' : pal.accent;
+    ctx.fillRect(-4.4, -40.3 + recY, 8.8, 2);
 
-    // Broad, bold beveled MBT Turret
     const tGrad = ctx.createLinearGradient(-14, -14, 14, 13);
     tGrad.addColorStop(0, pal.turretTop);
     tGrad.addColorStop(0.5, pal.turret);
@@ -488,153 +741,152 @@ window.BattleVehicles = (() => {
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.moveTo(-8, -14 + recY);
-    ctx.lineTo(8, -14 + recY);
-    ctx.lineTo(14.5, -3 + recY);
-    ctx.lineTo(12.5, 12.5 + recY);
-    ctx.lineTo(-12.5, 12.5 + recY);
-    ctx.lineTo(-14.5, -3 + recY);
+    ctx.moveTo(-7.5, -13.5 + recY);
+    ctx.lineTo(7.5, -13.5 + recY);
+    ctx.lineTo(14, -3 + recY);
+    ctx.lineTo(12, 12 + recY);
+    ctx.lineTo(-12, 12 + recY);
+    ctx.lineTo(-14, -3 + recY);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Bold Bright Golden Military Star Emblem right on top of the tank turret!
-    ctx.fillStyle = '#fde047';
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 0.8;
-    drawMiniStar(ctx, 0, 2 + recY, 6.2);
+    // Accent diagonal chevron on AI turret (visually distinct from Hero Tank's bright star/wings!)
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-6, 5 + recY);
+    ctx.lineTo(0, 0.5 + recY);
+    ctx.lineTo(6, 5 + recY);
     ctx.stroke();
 
-    // Closed armored commander cupola hatch (sealed, ZERO humans)
     ctx.fillStyle = pal.hullDark;
     ctx.beginPath();
-    ctx.arc(-6.8, -5.5 + recY, 3.8, 0, Math.PI * 2);
+    ctx.arc(-6.2, -5 + recY, 3.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = pal.trim;
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1.0;
     ctx.stroke();
 
-    // Laser rangefinder optic box
     ctx.fillStyle = '#0f172a';
-    roundedRectPath(ctx, 4.2, -9.5 + recY, 5.2, 5.2, 1.2);
+    roundedRectPath(ctx, 4.0, -9 + recY, 4.8, 4.8, 1.2);
     ctx.fill();
     ctx.fillStyle = pal.visorGlow;
-    ctx.fillRect(5.3, -8.3 + recY, 3, 2.2);
+    ctx.fillRect(5.0, -8 + recY, 2.8, 2.0);
 
     if (recoil > 0.35) {
-      drawMuzzleFlash(ctx, 0, -46, 18 * recoil, '#ffffff', '#f97316');
+      drawMuzzleFlash(ctx, 0, -44, 17 * recoil, '#ffffff', '#f97316');
     }
     ctx.restore();
   }
 
-  // ==================== 4. MLRS ROCKET ARTILLERY (다연장로켓 · 제일 큼 · 초대형 미사일 발사 포드 & 경고 스트라이프) ====================
-  function drawMlrsVehicle(ctx, pal, phase, aimAngle, recoil, isReady) {
-    // Massive Heavy Artillery Tracks + Wide Stabilizer Side Outriggers!
-    drawTankTrack(ctx, -19.5, 2, 9.2, 46, phase);
-    drawTankTrack(ctx,  19.5, 2, 9.2, 46, phase);
+  // ==================== 4. FIXED MLRS SPECIAL ARTILLERY BATTERY (고정형 다연장로켓) ====================
+  function drawMlrsVehicle(ctx, pal, phase, aimAngle, recoil, isReady, isArmed) {
+    // Fixed reinforced concrete artillery pad base underneath!
+    ctx.save();
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+    ctx.strokeStyle = isArmed ? '#f97316' : (isReady ? '#4ade80' : '#94a3b8');
+    ctx.lineWidth = isArmed ? 2.6 : 1.6;
+    roundedRectPath(ctx, -26, -26, 52, 52, 9);
+    ctx.fill();
+    ctx.stroke();
+    // Corner anchor bolts
+    ctx.fillStyle = '#cbd5e1';
+    [[-21, -21], [21, -21], [-21, 21], [21, 21]].forEach(([bx, by]) => {
+      ctx.beginPath();
+      ctx.arc(bx, by, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
 
-    // Wide Heavy Flatbed Artillery Chassis
-    const hullGrad = ctx.createLinearGradient(-16, -24, 16, 24);
+    drawTankTrack(ctx, -19.5, 2, 9.0, 44, 0, false);
+    drawTankTrack(ctx,  19.5, 2, 9.0, 44, 0, false);
+
+    const hullGrad = ctx.createLinearGradient(-16, -23, 16, 23);
     hullGrad.addColorStop(0, pal.hullLight);
     hullGrad.addColorStop(0.5, pal.hullMain);
     hullGrad.addColorStop(1, pal.hullDark);
     ctx.fillStyle = hullGrad;
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.8;
-    roundedRectPath(ctx, -16.5, -24, 33, 48, 4.5);
+    roundedRectPath(ctx, -16, -23, 32, 46, 4.5);
     ctx.fill();
     ctx.stroke();
 
-    // Forward Flat Armored Cab (front 28% of vehicle — completely sealed, ZERO humans!)
     ctx.fillStyle = pal.hullDark;
-    roundedRectPath(ctx, -14.5, -22.5, 29, 11.5, 3);
+    roundedRectPath(ctx, -14, -21.5, 28, 11, 3);
     ctx.fill();
     ctx.strokeStyle = pal.trim;
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    // Wide armored cab glass visor with center blast pillar
     ctx.fillStyle = pal.visor;
-    roundedRectPath(ctx, -12, -20.5, 24, 5.5, 1.5);
+    roundedRectPath(ctx, -11.5, -19.5, 23, 5.2, 1.5);
     ctx.fill();
     ctx.fillStyle = pal.hullMain;
-    ctx.fillRect(-1.5, -21, 3, 6.5);
+    ctx.fillRect(-1.5, -20, 3, 6.2);
     ctx.fillStyle = pal.visorGlow;
-    ctx.fillRect(-10, -18.8, 5.5, 1.8);
-    ctx.fillRect(4.5, -18.8, 5.5, 1.8);
+    ctx.fillRect(-9.5, -17.8, 5.2, 1.7);
+    ctx.fillRect(4.3, -17.8, 5.2, 1.7);
 
-    // Dual cab roof radar beacons
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(-10.5, -13.5, 5, 2);
-    ctx.fillRect(5.5, -13.5, 5, 2);
-
-    // MASSIVE Swiveling Rectangular Multi-Rocket Launcher Pod (covering rear 70%!)
+    // Massive Multi-Rocket Launcher Pod
     ctx.save();
     ctx.translate(0, 5.5);
     ctx.rotate(aimAngle * 0.55);
     const recY = recoil * 4.5;
 
-    // Bold Yellow-Black Hazard Frame Rails on Left & Right of Launcher Pod (unmistakable MLRS signature!)
-    ctx.fillStyle = '#facc15';
+    ctx.fillStyle = isArmed ? '#f97316' : '#facc15';
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 1.3;
-    roundedRectPath(ctx, -16.5, -16 + recY, 33, 31, 3.5);
+    roundedRectPath(ctx, -16, -15.5 + recY, 32, 30, 3.5);
     ctx.fill();
     ctx.stroke();
 
-    // Black diagonal hazard bars on left/right edges
     ctx.fillStyle = '#111827';
-    for (let hy = -14; hy <= 10; hy += 7) {
-      ctx.fillRect(-16, hy + recY, 3.2, 3.8);
-      ctx.fillRect(12.8, hy + recY, 3.2, 3.8);
+    for (let hy = -13.5; hy <= 9.5; hy += 7) {
+      ctx.fillRect(-15.5, hy + recY, 3, 3.6);
+      ctx.fillRect(12.5, hy + recY, 3, 3.6);
     }
 
-    // Inner Armored Missile Box Pod
-    const podGrad = ctx.createLinearGradient(-13, -15, 13, 14);
+    const podGrad = ctx.createLinearGradient(-12.5, -14, 12.5, 13);
     podGrad.addColorStop(0, '#334155');
     podGrad.addColorStop(0.5, '#1e293b');
     podGrad.addColorStop(1, '#0f172a');
     ctx.fillStyle = podGrad;
-    roundedRectPath(ctx, -13, -14.5 + recY, 26, 28, 2.5);
+    roundedRectPath(ctx, -12.5, -14 + recY, 25, 27, 2.5);
     ctx.fill();
 
-    // 3x4 = 12 BIG GLOWING MISSILE WARHEADS visible inside launcher grid!
-    const cols = [-8.4, -2.8, 2.8, 8.4];
-    const rows = [-10.2, -3.4, 3.4];
+    const cols = [-8.2, -2.7, 2.7, 8.2];
+    const rows = [-9.8, -3.2, 3.4];
     const now = Date.now();
-    const glow = isReady ? (0.78 + Math.sin(now * 0.014) * 0.22) : 0.85;
+    const glow = isReady ? (0.78 + Math.sin(now * 0.015) * 0.22) : 0.85;
 
     rows.forEach((ry) => {
       cols.forEach((rx) => {
-        // Silo tube rim
         ctx.fillStyle = '#475569';
         ctx.beginPath();
-        ctx.arc(rx, ry + recY, 2.5, 0, Math.PI * 2);
+        ctx.arc(rx, ry + recY, 2.4, 0, Math.PI * 2);
         ctx.fill();
-        // Bright Red/Orange Rocket Warhead Nosecone!
         ctx.fillStyle = isReady ? `rgba(250, 204, 21, ${glow})` : '#ef4444';
         ctx.beginPath();
-        ctx.arc(rx, ry + recY, 1.75, 0, Math.PI * 2);
+        ctx.arc(rx, ry + recY, 1.7, 0, Math.PI * 2);
         ctx.fill();
-        // Specular glint dot on warhead tip
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(rx - 0.5, ry - 0.5 + recY, 0.55, 0, Math.PI * 2);
+        ctx.arc(rx - 0.5, ry - 0.5 + recY, 0.5, 0, Math.PI * 2);
         ctx.fill();
       });
     });
 
-    // Bottom rocket exhaust louver plate
     ctx.fillStyle = pal.turret;
-    ctx.fillRect(-11.5, 8.2 + recY, 23, 4.2);
+    ctx.fillRect(-11, 8 + recY, 22, 4);
     ctx.fillStyle = '#fde047';
-    ctx.fillRect(-8, 9.4 + recY, 16, 1.8);
+    ctx.fillRect(-7.5, 9.2 + recY, 15, 1.6);
 
-    // Massive fiery rocket launch plume + backblast
     if (recoil > 0.22) {
-      drawMuzzleFlash(ctx, -6, -17, 13 * recoil, '#fef08a', '#ef4444');
-      drawMuzzleFlash(ctx,  6, -17, 13 * recoil, '#fef08a', '#ef4444');
-      drawMuzzleFlash(ctx,  0,  16, 12 * recoil, '#fb923c', '#991b1b');
+      drawMuzzleFlash(ctx, -6, -16, 13 * recoil, '#fef08a', '#ef4444');
+      drawMuzzleFlash(ctx,  6, -16, 13 * recoil, '#fef08a', '#ef4444');
+      drawMuzzleFlash(ctx,  0,  15, 12 * recoil, '#fb923c', '#991b1b');
     }
     ctx.restore();
   }
@@ -668,57 +920,62 @@ window.BattleVehicles = (() => {
   }
 
   // ==================== SIDE-MOUNTED WEAPON READY INDICATOR ====================
-  function drawWeaponReadySideBadge(ctx, x, y, unitType, isControlled, isRapidFire, unitRadius = 20) {
+  function drawWeaponReadySideBadge(ctx, x, y, unitType, isHeroOrUserSpecial, isRapidFire, unitRadius, isArmed = false) {
     const now = Date.now();
-    const pulse = 0.86 + Math.sin(now * 0.011) * 0.14;
+    const pulse = 0.86 + Math.sin(now * 0.012) * 0.14;
     const bob = Math.sin(now * 0.008) * 1.5;
-    const bx = x + unitRadius + 14;
+    // Keep MLRS badge neatly inside right canvas edge by placing it to the LEFT of bottom-right MLRS!
+    const placeLeft = (unitType === 'mlrs' && x > 400);
+    const bx = placeLeft ? (x - unitRadius - 18) : (x + unitRadius + 15);
     const by = y - 2 + bob;
 
     ctx.save();
 
-    if (isControlled) {
-      const halo = ctx.createRadialGradient(bx, by, 3, bx, by, 17 * pulse);
-      halo.addColorStop(0, isRapidFire ? 'rgba(56, 189, 248, 0.72)' : 'rgba(74, 222, 128, 0.72)');
-      halo.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    if (isHeroOrUserSpecial) {
+      const accentStroke = isArmed ? '#fb923c' : (isRapidFire ? '#38bdf8' : '#4ade80');
+      const halo = ctx.createRadialGradient(bx, by, 3, bx, by, 18 * pulse);
+      halo.addColorStop(0, isArmed ? 'rgba(249, 115, 22, 0.78)' : isRapidFire ? 'rgba(56, 189, 248, 0.72)' : 'rgba(74, 222, 128, 0.75)');
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(bx, by, 17 * pulse, 0, Math.PI * 2);
+      ctx.arc(bx, by, 18 * pulse, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = isRapidFire ? '#38bdf8' : '#4ade80';
+      ctx.strokeStyle = accentStroke;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(x + unitRadius - 2, y);
-      ctx.lineTo(bx - 10, by);
+      ctx.moveTo(placeLeft ? x - unitRadius + 2 : x + unitRadius - 2, y);
+      ctx.lineTo(placeLeft ? bx + 10 : bx - 10, by);
       ctx.stroke();
 
-      ctx.fillStyle = isRapidFire ? '#0c4a6e' : '#14532d';
-      ctx.strokeStyle = isRapidFire ? '#7dd3fc' : '#86efac';
-      ctx.lineWidth = 2.1;
+      ctx.fillStyle = isArmed ? '#7c2d12' : (isRapidFire ? '#0c4a6e' : '#14532d');
+      ctx.strokeStyle = isArmed ? '#fde047' : (isRapidFire ? '#7dd3fc' : '#86efac');
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(bx, by, 10.5, 0, Math.PI * 2);
+      ctx.arc(bx, by, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      drawMiniAmmoGlyph(ctx, bx, by, unitType, isRapidFire ? '#7dd3fc' : '#fde047', 0.92);
+      drawMiniAmmoGlyph(ctx, bx, by, unitType, isRapidFire ? '#7dd3fc' : '#fde047', 0.94);
 
       const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
-      const lbl = isRapidFire ? '⚡∞' : t('canvasReadyBadge');
-      ctx.font = '900 8.8px "Noto Sans KR", sans-serif';
-      const tw = ctx.measureText(lbl).width + 7;
-      ctx.fillStyle = isRapidFire ? 'rgba(14, 116, 144, 0.96)' : 'rgba(21, 128, 61, 0.96)';
+      const lbl = isArmed
+        ? t('canvasMlrsArmedShort')
+        : (unitType === 'mlrs' ? t('canvasMlrsReadyTouch') : (isRapidFire ? '⚡∞' : t('canvasReadyBadge')));
+      ctx.font = '900 9px "Noto Sans KR", sans-serif';
+      const tw = ctx.measureText(lbl).width + 8;
+      ctx.fillStyle = isArmed ? 'rgba(194, 65, 12, 0.97)' : (isRapidFire ? 'rgba(14, 116, 144, 0.96)' : 'rgba(21, 128, 61, 0.96)');
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.1;
-      roundedRectPath(ctx, bx - tw / 2, by + 10.5, tw, 13, 5);
+      ctx.lineWidth = 1.2;
+      roundedRectPath(ctx, bx - tw / 2, by + 11, tw, 13.5, 5);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fef9c3';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(lbl, bx, by + 17.2);
+      ctx.fillText(lbl, bx, by + 17.8);
     } else {
-      const ix = x + unitRadius + 6;
+      const ix = placeLeft ? (x - unitRadius - 7) : (x + unitRadius + 7);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
       ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 1.5;
@@ -740,49 +997,30 @@ window.BattleVehicles = (() => {
     if (unitType === 'light') {
       [-2.4, 2.4].forEach((ox) => {
         ctx.beginPath();
-        ctx.moveTo(ox, -5.5);
-        ctx.lineTo(ox + 1.7, -2);
-        ctx.lineTo(ox + 1.7, 4.5);
-        ctx.lineTo(ox - 1.7, 4.5);
-        ctx.lineTo(ox - 1.7, -2);
-        ctx.closePath();
+        ctx.moveTo(ox, -5.5); ctx.lineTo(ox + 1.7, -2); ctx.lineTo(ox + 1.7, 4.5);
+        ctx.lineTo(ox - 1.7, 4.5); ctx.lineTo(ox - 1.7, -2); ctx.closePath();
         ctx.fill();
       });
     } else if (unitType === 'apc') {
       ctx.fillStyle = '#38bdf8';
       [-2.8, 2.8].forEach((ox) => {
         ctx.beginPath();
-        ctx.moveTo(ox, -6);
-        ctx.lineTo(ox + 2.2, -1.5);
-        ctx.lineTo(ox + 2.2, 5);
-        ctx.lineTo(ox - 2.2, 5);
-        ctx.lineTo(ox - 2.2, -1.5);
-        ctx.closePath();
+        ctx.moveTo(ox, -6); ctx.lineTo(ox + 2.2, -1.5); ctx.lineTo(ox + 2.2, 5);
+        ctx.lineTo(ox - 2.2, 5); ctx.lineTo(ox - 2.2, -1.5); ctx.closePath();
         ctx.fill();
       });
     } else if (unitType === 'tank') {
       ctx.beginPath();
-      ctx.moveTo(0, -6.5);
-      ctx.lineTo(3.4, -1.2);
-      ctx.lineTo(3.4, 5.5);
-      ctx.lineTo(-3.4, 5.5);
-      ctx.lineTo(-3.4, -1.2);
-      ctx.closePath();
+      ctx.moveTo(0, -6.5); ctx.lineTo(3.4, -1.2); ctx.lineTo(3.4, 5.5);
+      ctx.lineTo(-3.4, 5.5); ctx.lineTo(-3.4, -1.2); ctx.closePath();
       ctx.fill();
     } else {
       ctx.fillStyle = '#fb923c';
       ctx.beginPath();
-      ctx.moveTo(0, -6.5);
-      ctx.lineTo(2.6, -2.5);
-      ctx.lineTo(2.6, 3);
-      ctx.lineTo(4.8, 5.5);
-      ctx.lineTo(1.5, 4.5);
-      ctx.lineTo(0, 6.2);
-      ctx.lineTo(-1.5, 4.5);
-      ctx.lineTo(-4.8, 5.5);
-      ctx.lineTo(-2.6, 3);
-      ctx.lineTo(-2.6, -2.5);
-      ctx.closePath();
+      ctx.moveTo(0, -6.5); ctx.lineTo(2.6, -2.5); ctx.lineTo(2.6, 3);
+      ctx.lineTo(4.8, 5.5); ctx.lineTo(1.5, 4.5); ctx.lineTo(0, 6.2);
+      ctx.lineTo(-1.5, 4.5); ctx.lineTo(-4.8, 5.5); ctx.lineTo(-2.6, 3);
+      ctx.lineTo(-2.6, -2.5); ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
@@ -792,23 +1030,26 @@ window.BattleVehicles = (() => {
   function drawVehicle(ctx, x, y, opts = {}) {
     const unitType = opts.unitType || 'tank';
     const isAlly = opts.team !== 'enemy';
-    const camo = opts.camo || 'cobalt';
-    const pal = getPalette(isAlly, camo);
-    const scale = opts.scale !== undefined ? opts.scale : getUnitScale(unitType);
+    const isHeroTank = Boolean(opts.isHeroTank);
+    const heroStyle = opts.heroStyle || 'vanguard';
+    const stageNum = opts.stageNum || 1;
+    const isUserSpecial = Boolean(opts.isUserSpecial);
+    const isArmed = Boolean(opts.isArmed);
+    const pal = getPalette(isAlly, stageNum);
+    const scale = opts.scale !== undefined ? opts.scale : getUnitScale(unitType, isHeroTank);
     const walkPhase = opts.walkPhase || 0;
     const lean = opts.lean || 0;
     const facingDown = Boolean(opts.facingDown);
     const aimAngle = opts.aimAngle || 0;
     const recoil = opts.throwAnim || 0;
     const deadAlpha = opts.deadAlpha !== undefined ? opts.deadAlpha : 1;
-    const isControlled = Boolean(opts.isControlled);
     const isReady = Boolean(opts.hasWeaponReady);
     const isRapidFire = Boolean(opts.rapidFire);
     const hp = opts.hp !== undefined ? opts.hp : 6;
     const maxHp = opts.maxHp || 6;
     const showTeamRing = opts.team !== null && opts.team !== undefined;
     const now = Date.now();
-    const uRad = getUnitRadius(unitType);
+    const uRad = getUnitRadius(unitType, isHeroTank);
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, deadAlpha));
@@ -821,7 +1062,7 @@ window.BattleVehicles = (() => {
       ctx.scale(1 - t * 0.16, 1 - t * 0.16);
     }
 
-    // ---- Ground Shadow & Selection / Team Ring ----
+    // ---- Ground Shadow & Team / Hero Spotlight Ring ----
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(0, 5, 22, 18, 0, 0, Math.PI * 2);
@@ -829,32 +1070,41 @@ window.BattleVehicles = (() => {
     ctx.fill();
 
     if (showTeamRing) {
-      if (isControlled) {
+      if (isHeroTank) {
+        // Radiant Protagonist Hero Tank Spotlight Aura!
         const pulse = 0.88 + Math.sin(now * 0.008) * 0.12;
-        const auraGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, 34 * pulse);
-        auraGrad.addColorStop(0, 'rgba(253, 224, 71, 0.42)');
-        auraGrad.addColorStop(0.6, 'rgba(234, 179, 8, 0.18)');
-        auraGrad.addColorStop(1, 'rgba(234, 179, 8, 0)');
+        const auraGrad = ctx.createRadialGradient(0, 0, 10, 0, 0, 38 * pulse);
+        auraGrad.addColorStop(0, 'rgba(253, 224, 71, 0.48)');
+        auraGrad.addColorStop(0.55, 'rgba(56, 189, 248, 0.22)');
+        auraGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = auraGrad;
         ctx.beginPath();
-        ctx.arc(0, 0, 34 * pulse, 0, Math.PI * 2);
+        ctx.arc(0, 0, 38 * pulse, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.save();
-        ctx.rotate(now * 0.0018);
+        ctx.rotate(now * 0.002);
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2.6;
-        ctx.setLineDash([10, 7]);
+        ctx.lineWidth = 2.8;
+        ctx.setLineDash([11, 6]);
         ctx.beginPath();
-        ctx.arc(0, 0, 27, 0, Math.PI * 2);
+        ctx.arc(0, 0, 28, 0, Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
 
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.arc(0, 0, 24.5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (isArmed) {
+        // Blazing Orange-Gold Armed Special MLRS Ring!
+        const pulse = 0.85 + Math.sin(now * 0.015) * 0.15;
+        ctx.strokeStyle = `rgba(249, 115, 22, ${pulse})`;
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 31 * pulse, 0, Math.PI * 2);
         ctx.stroke();
       } else {
         ctx.beginPath();
@@ -868,62 +1118,86 @@ window.BattleVehicles = (() => {
 
     // ---- Vehicle Body Orientation & Engine Vibration ----
     ctx.save();
-    const engineVib = deadAlpha >= 1 ? Math.sin(now * 0.045 + x) * 0.32 : 0;
+    const engineVib = (deadAlpha >= 1 && unitType !== 'mlrs') ? Math.sin(now * 0.045 + x) * 0.32 : 0;
     ctx.translate(0, engineVib);
     if (facingDown) {
       ctx.rotate(Math.PI);
     }
     ctx.rotate(lean * 0.85);
 
-    if (unitType === 'light') {
+    if (isHeroTank) {
+      const heroTheme = getHeroTheme(heroStyle);
+      if (heroStyle === 'titan') {
+        drawHeroTankTitan(ctx, heroTheme, walkPhase, aimAngle, recoil, isReady);
+      } else {
+        drawHeroTankVanguard(ctx, heroTheme, walkPhase, aimAngle, recoil, isReady);
+      }
+    } else if (unitType === 'light') {
       drawLightVehicle(ctx, pal, walkPhase, aimAngle, recoil, isReady);
     } else if (unitType === 'apc') {
       drawApcVehicle(ctx, pal, walkPhase, aimAngle, recoil, isReady);
     } else if (unitType === 'tank') {
-      drawTankVehicle(ctx, pal, walkPhase, aimAngle, recoil, isReady);
+      drawStandardTankVehicle(ctx, pal, walkPhase, aimAngle, recoil, isReady);
     } else {
-      drawMlrsVehicle(ctx, pal, walkPhase, aimAngle, recoil, isReady);
+      drawMlrsVehicle(ctx, pal, walkPhase, aimAngle, recoil, isReady, isArmed);
     }
     ctx.restore();
 
     ctx.restore();
 
-    // ---- Crisp Unscaled Overlays (Commander Badge, HP Bar, Side Weapon Ready Badge) ----
+    // ---- Crisp Unscaled Overlays ----
     if (deadAlpha >= 1 && showTeamRing) {
-      if (isControlled) {
-        const tag = window.BattleI18N ? window.BattleI18N.t('canvasMeTag') : '★조종';
+      if (isHeroTank) {
+        const tag = window.BattleI18N ? window.BattleI18N.t('canvasMeTag') : '★내 전차';
         ctx.save();
-        ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
-        const tw = ctx.measureText(tag).width + 10;
-        const ty = y - uRad - 17;
+        ctx.font = '900 9.8px "Noto Sans KR", sans-serif';
+        const tw = ctx.measureText(tag).width + 11;
+        const ty = y - uRad - 18;
         ctx.fillStyle = '#eab308';
-        ctx.strokeStyle = '#1f2937';
-        ctx.lineWidth = 1.3;
-        roundedRectPath(ctx, x - tw / 2, ty, tw, 14, 7);
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 1.4;
+        roundedRectPath(ctx, x - tw / 2, ty, tw, 14.5, 7);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#111827';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tag, x, ty + 7.2);
+        ctx.fillText(tag, x, ty + 7.4);
+        ctx.restore();
+      } else if (isUserSpecial) {
+        const tag = isArmed
+          ? (window.BattleI18N ? window.BattleI18N.t('canvasMlrsArmedTag') : '🎯목표터치!')
+          : (window.BattleI18N ? window.BattleI18N.t('canvasMlrsTag') : '🚀특수무기');
+        ctx.save();
+        ctx.font = '900 9px "Noto Sans KR", sans-serif';
+        const tw = ctx.measureText(tag).width + 9;
+        const ty = y - uRad - 17;
+        ctx.fillStyle = isArmed ? '#ea580c' : (isReady ? '#15803d' : '#1e293b');
+        ctx.strokeStyle = isArmed ? '#fde047' : (isReady ? '#86efac' : '#94a3b8');
+        ctx.lineWidth = 1.2;
+        roundedRectPath(ctx, x - tw / 2, ty, tw, 13.5, 6.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fef9c3';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, x, ty + 7);
         ctx.restore();
       }
 
-      if (hp < maxHp || isControlled) {
-        const barW = 28;
-        const barH = 4.2;
+      if (hp < maxHp || isHeroTank) {
+        const barW = isHeroTank ? 34 : 28;
+        const barH = 4.4;
         const by = y + uRad + 5;
         const ratio = Math.max(0, Math.min(1, hp / maxHp));
         ctx.save();
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         roundedRectPath(ctx, x - barW / 2 - 1, by - 1, barW + 2, barH + 2, 3);
         ctx.fill();
-
         const hpCol = ratio > 0.6 ? '#22c55e' : ratio > 0.34 ? '#f59e0b' : '#ef4444';
         ctx.fillStyle = hpCol;
         roundedRectPath(ctx, x - barW / 2, by, barW * ratio, barH, 2);
         ctx.fill();
-
         ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
         ctx.lineWidth = 0.8;
         ctx.beginPath();
@@ -934,7 +1208,7 @@ window.BattleVehicles = (() => {
       }
 
       if (isReady) {
-        drawWeaponReadySideBadge(ctx, x, y, unitType, isControlled, isRapidFire, uRad);
+        drawWeaponReadySideBadge(ctx, x, y, unitType, isHeroTank || isUserSpecial, isRapidFire, uRad, isArmed);
       }
     }
   }
@@ -1086,19 +1360,19 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
-  function renderPortraitCanvas(canvasEl, unitType = 'tank', camo = 'cobalt', isAlly = true, scale = 0.78) {
+  function renderHeroPortraitCanvas(canvasEl, heroStyle = 'vanguard', scale = 0.72) {
     if (!canvasEl) return;
     const ctx = canvasEl.getContext('2d');
     ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-    drawVehicle(ctx, canvasEl.width / 2, canvasEl.height / 2 + 2, {
-      unitType,
-      team: isAlly ? 'mine' : 'enemy',
-      camo,
+    drawVehicle(ctx, canvasEl.width / 2, canvasEl.height / 2 + 5, {
+      unitType: 'tank',
+      team: 'mine',
+      isHeroTank: true,
+      heroStyle,
       scale,
       walkPhase: 0,
-      aimAngle: -0.18,
-      hasWeaponReady: false,
-      isControlled: false
+      aimAngle: -0.15,
+      hasWeaponReady: false
     });
   }
 
@@ -1106,12 +1380,18 @@ window.BattleVehicles = (() => {
     UNIT_TYPES,
     OBSTACLE_TYPES,
     UNIT_SCALE,
+    HERO_TANK_SCALE,
     UNIT_RADIUS,
+    HERO_TANK_RADIUS,
+    STAGE_ENEMY_PALETTES,
+    HERO_TANK_THEMES,
+    getStageEnemyPalette,
     getPalette,
+    getHeroTheme,
     getUnitScale,
     getUnitRadius,
     drawVehicle,
     drawObstacle,
-    renderPortraitCanvas
+    renderHeroPortraitCanvas
   };
 })();

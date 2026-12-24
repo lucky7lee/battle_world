@@ -1,37 +1,35 @@
 /**
- * Battle World — Real-Time World War Armored Warfare Engine
- * Faithfully preserves Crazy Snowball's level curve, AI skill gap, 2-min match,
- * 30s Final Showdown obstacle demolition, ~30% supply drops, and smooth controls,
- * upgraded with:
- * - Always 4 Allied War Vehicles (Light Recon, Armored APC, Main Battle Tank, MLRS)
- * - Enemy Tiers: Tier 1 = 4, Tier 2 = 6 (+1 Light, +1 APC), Tier 3 = 8 (+1 Tank, +1 MLRS), Tier 4 = 10 (+1 APC, +1 Tank)
- * - All 4 allied units start on AI; click any allied vehicle to take direct control;
- *   click another to switch immediately while the previous returns to AI!
- * - Exact 4 Weapon Specs:
- *   * Light Recon (MG):     2s charge, 2 sequential bullets, 3 hits to destroy (2 dmg each, 6 HP)
- *   * Armored APC (AC):     3s charge, 2 sequential shells,  2 hits to destroy (3 dmg each, 6 HP)
- *   * Main Battle Tank:     4s charge, 1 cannon shell,       1 hit destroy (6 dmg)
- *   * MLRS Rocket Launcher: 7s charge, multi-rocket salvo arcing onto exact clicked enemy ground,
- *                           1.5cm radius circular blast destroys ALL enemies inside!
+ * Battle World — Real-Time World War Armored Warfare Engine (Hero Tank + Special MLRS Edition)
+ *
+ * Core Control & Tactical Model:
+ * - Light Recon (경량차량) & Armored APC (장갑차): Strictly AI-controlled support units (user cannot control them)
+ * - Hero Tank (유저 전차): User's larger, sleek protagonist MBT! Move, charge (2.0s), and fire directly!
+ * - MLRS (다연장로켓): Fixed stationary Special Weapon Battery!
+ *   * Enemy MLRS: Fixed at top-left corner, controlled by Enemy AI
+ *   * User MLRS:  Fixed at bottom-right corner, AUTO-CHARGES continuously (7.0s), never auto-fires!
+ *                 Touch/click charged MLRS -> arms targeting -> touch/click enemy ground to launch 6-rocket 1.4cm barrage!
+ *                 Only MLRS ignores cover obstacles.
+ * - Weapon Charge Times: Light 1.0s | APC 1.5s | Tank (User & AI) 2.0s | MLRS 7.0s
+ * - Level-Coded Enemy Colors: Every stage 1..30 has its own distinct enemy tank/armor color palette!
  */
 window.BattleEngine = (() => {
   const W = 540;
   const H = 820;
   const MID_Y = H / 2; // 410
-  const MATCH_DURATION = 120; // 2 minutes
-  const FINAL_SHOWDOWN_SEC = 30; // At 1:30 elapsed (30s left), all obstacles are demolished!
-  const CHAR_RADIUS = 19;
-  const UNIT_MAX_HP = 6; // LCM(3, 2, 1) -> MG=2dmg (3 hits), APC=3dmg (2 hits), Tank/MLRS=6dmg (1 hit)
-  const MLRS_BLAST_RADIUS = 70; // ~1.4cm physical radius on standard mobile/desktop canvas (ignores obstacles!)
+  const MATCH_DURATION = 120;
+  const FINAL_SHOWDOWN_SEC = 30;
+  const CHAR_RADIUS = 21;
+  const UNIT_MAX_HP = 6; // MG=2dmg (3 hits), APC=3dmg (2 hits), Tank/MLRS=6dmg (1 hit)
+  const MLRS_BLAST_RADIUS = 70; // ~1.4cm physical radius (ignores obstacles!)
   const ITEM_RADIUS = 19;
   const ITEM_DROP_CHANCE = 0.30;
   const ITEM_DURATION = 10.0;
   const BONUS_BOOST_DURATION = 5.0;
-  const PLAYER_BASE_SPEED = 228;
+  const PLAYER_BASE_SPEED = 236;
 
   function getUnitRadius(u) {
     if (window.BattleVehicles && window.BattleVehicles.getUnitRadius) {
-      return window.BattleVehicles.getUnitRadius(u ? u.unitType : 'tank');
+      return window.BattleVehicles.getUnitRadius(u ? u.unitType : 'tank', Boolean(u && u.isHeroTank));
     }
     return CHAR_RADIUS;
   }
@@ -39,43 +37,43 @@ window.BattleEngine = (() => {
   // Exact Weapon Specifications per Vehicle Class
   const WEAPON_SPECS = {
     light: {
-      chargeTime: 1.0,    // 1 second charge
+      chargeTime: 1.0,    // 1.0s
       burstCount: 2,
-      burstDelay: 0.24,   // Clear distinct interval between 1st & 2nd bullet
-      damage: 2,          // 3 hits to destroy (6 HP)
+      burstDelay: 0.24,
+      damage: 2,          // 3 hits to destroy
       projSpeed: 650,
       projRadius: 4.5,
-      speedMul: 1.15,
+      speedMul: 1.14,
       isArcing: false
     },
     apc: {
-      chargeTime: 2.0,    // 2 seconds charge
+      chargeTime: 1.5,    // 1.5s!
       burstCount: 2,
-      burstDelay: 0.30,   // Clear distinct interval between 1st & 2nd autocannon shell
-      damage: 3,          // 2 hits to destroy (6 HP)
+      burstDelay: 0.30,
+      damage: 3,          // 2 hits to destroy
       projSpeed: 580,
       projRadius: 6.5,
       speedMul: 1.00,
       isArcing: false
     },
     tank: {
-      chargeTime: 3.5,    // 3.5 seconds charge
+      chargeTime: 2.0,    // 2.0s for ALL tanks (User Hero Tank & AI Tanks)!
       burstCount: 1,
       burstDelay: 0,
       damage: 6,          // 1 hit instant destroy
-      projSpeed: 540,
-      projRadius: 9.2,
-      speedMul: 0.86,
+      projSpeed: 555,
+      projRadius: 9.5,
+      speedMul: 0.96,
       isArcing: false
     },
     mlrs: {
-      chargeTime: 7.0,    // 7 seconds charge
+      chargeTime: 7.0,    // 7.0s auto-charge for User Special Weapon
       burstCount: 1,
       burstDelay: 0,
-      damage: 6,          // Instant destroy ALL enemies in 1.4cm radius circle (ignores obstacles!)
+      damage: 6,          // Instant destroy ALL enemies in 1.4cm circle (ignores obstacles!)
       projSpeed: 480,
       projRadius: 6.5,
-      speedMul: 0.78,
+      speedMul: 0,        // Stationary!
       isArcing: true,
       salvoCount: 6,
       salvoInterval: 0.065,
@@ -107,8 +105,8 @@ window.BattleEngine = (() => {
   let showdownBannerTimer = 0;
   let itemBannerTimer = 0;
   let itemBannerText = '';
-  let switchBannerTimer = 0;
-  let switchBannerText = '';
+  let specialBannerTimer = 0;
+  let specialBannerText = '';
   let screenShake = 0;
 
   let callbacks = {
@@ -119,16 +117,16 @@ window.BattleEngine = (() => {
     onHostSync: null
   };
 
-  // Entities (canonical Host coordinates: Team A = bottom, Team B = top)
+  // Entities
   let units = [];
   let obstacles = [];
   let projectiles = [];
-  let rocketStrikes = []; // Active MLRS salvos + target zone circles!
-  let craters = [];       // Persistent scorch marks from MLRS / Tank explosions
+  let rocketStrikes = [];
+  let craters = [];
   let items = [];
   let scheduledDrops = [];
   let particles = [];
-  let tracks = [];        // Tire / tread track marks on terrain
+  let tracks = [];
   let ambientEmbers = [];
   let moveIndicator = null;
   let selectIndicator = null;
@@ -138,33 +136,31 @@ window.BattleEngine = (() => {
   let lastSyncSentAt = 0;
   let lastGuestInputAt = 0;
 
-  // Control switching state (starts null = ALL 4 allied vehicles fight on AI until user clicks one!)
-  let controlledIdA = null;
-  let controlledIdB = null;
-  let pendingStarterBoostA = null; // Held until user takes control of a vehicle (or applied on first click)
+  // User MLRS Special Weapon armed state (true after user taps charged MLRS -> next enemy ground tap fires MLRS!)
+  let mlrsArmedLocal = false;
 
   // Visual specs
-  let hostCamo = 'cobalt';
-  let guestCamo = 'olive';
+  let hostHeroStyle = 'vanguard';
+  let guestHeroStyle = 'titan';
   let startWhistlePlayed = false;
 
-  // Local player input state
+  // Local player input state (Controls ONLY Hero Tank + fires User MLRS when armed!)
   const keys = { up: false, down: false, left: false, right: false, space: false };
   const localInput = {
-    selectedId: null,
     moveTarget: null,
     charging: false,
-    fireTarget: null
+    fireTarget: null,
+    mlrsFireTarget: null
   };
 
   // Remote Guest input state (MULTI_HOST)
   const guestInput = {
-    selectedId: null,
     dx: 0,
     dy: 0,
     moveTarget: null,
     charging: false,
-    fireTarget: null
+    fireTarget: null,
+    mlrsFireTarget: null
   };
 
   // Pointer / Touch gesture tracking
@@ -178,8 +174,7 @@ window.BattleEngine = (() => {
     curScreenY: 0,
     holdTimer: null,
     isLongPressCharging: false,
-    movedFar: false,
-    startedOnControlled: false
+    movedFar: false
   };
 
   // ==================== STAGE & ROSTER HELPERS ====================
@@ -196,28 +191,15 @@ window.BattleEngine = (() => {
     return 10;
   }
 
-  /**
-   * Exact Enemy Roster by Tier:
-   * - Tier 1 (1~30,  4 units): light, apc, tank, mlrs
-   * - Tier 2 (31~60, 6 units): +1 light, +1 apc
-   * - Tier 3 (61~90, 8 units): +1 tank, +1 mlrs
-   * - Tier 4 (91~120, 10 units): +1 apc, +1 tank
-   */
   function getEnemyRosterForStage(stage) {
     const s = Math.max(1, Math.min(120, Number(stage) || 1));
-    if (s <= 30) {
-      return ['light', 'apc', 'tank', 'mlrs'];
-    }
-    if (s <= 60) {
-      return ['light', 'light', 'apc', 'apc', 'tank', 'mlrs'];
-    }
-    if (s <= 90) {
-      return ['light', 'light', 'apc', 'apc', 'tank', 'tank', 'mlrs', 'mlrs'];
-    }
+    if (s <= 30) return ['light', 'apc', 'tank', 'mlrs'];
+    if (s <= 60) return ['light', 'light', 'apc', 'apc', 'tank', 'mlrs'];
+    if (s <= 90) return ['light', 'light', 'apc', 'apc', 'tank', 'tank', 'mlrs', 'mlrs'];
     return ['light', 'light', 'apc', 'apc', 'apc', 'tank', 'tank', 'tank', 'mlrs', 'mlrs'];
   }
 
-  // ==================== AI DIFFICULTY CURVE (Exact Crazy Snowball Curve!) ====================
+  // ==================== AI DIFFICULTY CURVE (Exact Crazy Snowball Curve) ====================
   function getAiConfig(stage) {
     const s = toBaseStage(stage);
     const t = (s - 1) / 29;
@@ -227,10 +209,9 @@ window.BattleEngine = (() => {
     return {
       stage: s,
       moveSpeed: 126 + curve * 96 + eliteBoost * 42,
-      // Multiplier applied to base weapon chargeTime (S1: slightly slower ~1.18x, S30: crisp ~0.88x)
-      chargeTimeMul: Math.max(0.86, 1.18 - curve * 0.22 - eliteBoost * 0.10),
+      chargeTimeMul: Math.max(0.88, 1.16 - curve * 0.20 - eliteBoost * 0.08),
       aimSpread: Math.max(0.014, 0.23 - curve * 0.155 - eliteBoost * 0.06),
-      mlrsScatter: Math.max(8, 52 - curve * 32 - eliteBoost * 12),
+      mlrsScatter: Math.max(10, 52 - curve * 30 - eliteBoost * 12),
       leadFactor: Math.min(0.96, 0.15 + curve * 0.59 + eliteBoost * 0.22),
       dodgeSkill: Math.min(0.95, 0.22 + curve * 0.48 + eliteBoost * 0.25),
       dodgeDetectDist: 165 + curve * 120 + eliteBoost * 80,
@@ -241,11 +222,6 @@ window.BattleEngine = (() => {
     };
   }
 
-  /**
-   * Single-mode Allied AI config: strictly 5 stages lower + supportive handicap
-   * matching Crazy Snowball so AI vs AI results in Enemy victory, making the user's
-   * direct vehicle control & tactical switching essential to win!
-   */
   function getSingleAllyAiConfig(stage) {
     const s = toBaseStage(stage);
     const stageDrop = 5;
@@ -264,7 +240,7 @@ window.BattleEngine = (() => {
       dodgeSkill: Math.max(0.04, base.dodgeSkill * 0.55 - clampedShortfall * 0.02),
       coverSkill: Math.max(0.04, base.coverSkill * 0.60 - clampedShortfall * 0.02),
       aimSpread: Math.min(0.48, base.aimSpread + 0.11 + clampedShortfall * 0.022),
-      mlrsScatter: base.mlrsScatter + 34 + clampedShortfall * 5,
+      mlrsScatter: base.mlrsScatter + 34,
       thinkInterval: base.thinkInterval * 1.25,
       postFireCooldown: base.postFireCooldown * 1.32 * (1 + clampedShortfall * 0.06),
       losCheck: lowerStage >= 10
@@ -319,7 +295,7 @@ window.BattleEngine = (() => {
     }
   }
 
-  // ==================== OBSTACLE GENERATION (1~2 Per Side) ====================
+  // ==================== OBSTACLE GENERATION ====================
   function generateRandomObstacles() {
     const types = window.BattleVehicles.OBSTACLE_TYPES;
     const list = [];
@@ -394,8 +370,11 @@ window.BattleEngine = (() => {
     let iy = (b.minY + b.maxY) * 0.5;
 
     for (let attempt = 0; attempt < 18; attempt++) {
-      const cx = b.minX + 34 + Math.random() * (b.maxX - b.minX - 68);
-      const cy = b.minY + 34 + Math.random() * (b.maxY - b.minY - 68);
+      const cx = b.minX + 42 + Math.random() * (b.maxX - b.minX - 84);
+      const cy = b.minY + 42 + Math.random() * (b.maxY - b.minY - 84);
+      // Avoid spawning right on top of corner MLRS pads
+      if (Math.hypot(cx - (W - 46), cy - (H - 46)) < 75) continue;
+      if (Math.hypot(cx - 46, cy - 46) < 75) continue;
       if (!isPointInsideAnyObstacle(cx, cy, ITEM_RADIUS + 14)) {
         ix = cx;
         iy = cy;
@@ -420,11 +399,15 @@ window.BattleEngine = (() => {
   }
 
   // ==================== UNIT FACTORY ====================
-  function createUnit(id, team, unitType, x, y) {
+  function createUnit(id, team, unitType, role, x, y, extra = {}) {
     return {
       id,
       team,
-      unitType, // 'light' | 'apc' | 'tank' | 'mlrs'
+      unitType,
+      role, // 'HERO_TANK' | 'USER_MLRS' | 'AI' | 'AI_MLRS'
+      isHeroTank: Boolean(extra.isHeroTank),
+      heroStyle: extra.heroStyle || 'vanguard',
+      stationary: Boolean(extra.stationary),
       x,
       y,
       vx: 0,
@@ -437,10 +420,10 @@ window.BattleEngine = (() => {
       maxHp: UNIT_MAX_HP,
       deadAlpha: 1,
       hasWeaponReady: false,
-      charge: 0, // 0..1
+      charge: 0,
       isCharging: false,
       fireAnim: 0,
-      pendingBursts: [], // [{ delay, targetX, targetY }]
+      pendingBursts: [],
       walkPhase: Math.random() * Math.PI * 2,
       invincibleTimer: 0,
       rapidFireTimer: 0,
@@ -470,8 +453,8 @@ window.BattleEngine = (() => {
     stop();
     mode = options.mode || 'SINGLE';
     stageNum = options.stage || 1;
-    hostCamo = options.hostCamo || 'cobalt';
-    guestCamo = options.guestCamo || 'olive';
+    hostHeroStyle = options.hostHeroStyle || 'vanguard';
+    guestHeroStyle = options.guestHeroStyle || 'titan';
     startWhistlePlayed = false;
 
     if (mode === 'SINGLE') {
@@ -490,8 +473,8 @@ window.BattleEngine = (() => {
     showdownBannerTimer = 0;
     itemBannerTimer = 0;
     itemBannerText = '';
-    switchBannerTimer = 0;
-    switchBannerText = '';
+    specialBannerTimer = 0;
+    specialBannerText = '';
     screenShake = 0;
     matchEnded = false;
     pendingOutcome = null;
@@ -505,14 +488,10 @@ window.BattleEngine = (() => {
     tracks = [];
     moveIndicator = null;
     selectIndicator = null;
+    mlrsArmedLocal = false;
     nextProjId = 1;
     nextStrikeId = 1;
     nextItemId = 1;
-
-    // ALL 4 allied units start on AI until user clicks one!
-    controlledIdA = null;
-    controlledIdB = null;
-    pendingStarterBoostA = null;
 
     if (mode !== 'MULTI_GUEST') {
       scheduleRandomItems();
@@ -522,26 +501,38 @@ window.BattleEngine = (() => {
 
     obstacles = options.obstacles ? options.obstacles.map((o) => ({ ...o })) : generateRandomObstacles();
 
-    // Team A (User's side): ALWAYS 4 units -> light, apc, tank, mlrs
-    const allyFormation = [
-      { id: 'A0', type: 'light', x: W * 0.17, y: H - 120 },
-      { id: 'A1', type: 'apc',   x: W * 0.39, y: H - 102 },
-      { id: 'A2', type: 'tank',  x: W * 0.61, y: H - 102 },
-      { id: 'A3', type: 'mlrs',  x: W * 0.83, y: H - 82 }
+    // Team A (User Team — 4 units):
+    // A0: Light Recon (AI ONLY)
+    // A1: Armored APC (AI ONLY)
+    // A2: HERO TANK (USER PROTAGONIST — Bigger, sleek, controlled directly!)
+    // A3: USER MLRS (FIXED at bottom-right corner, auto-charges, user touches to arm & touches enemy land to launch!)
+    units = [
+      createUnit('A0', 'A', 'light', 'AI',        W * 0.20, H - 126),
+      createUnit('A1', 'A', 'apc',   'AI',        W * 0.72, H - 134),
+      createUnit('A2', 'A', 'tank',  'HERO_TANK', W * 0.48, H - 96, { isHeroTank: true, heroStyle: hostHeroStyle }),
+      createUnit('A3', 'A', 'mlrs',  'USER_MLRS', W - 48,   H - 48, { stationary: true })
     ];
-    units = allyFormation.map((u) => createUnit(u.id, 'A', u.type, u.x, u.y));
 
-    // Team B (Enemy side): Single -> 4, 6, 8, or 10 units by tier; Multi -> 4 units
+    // Team B (Enemy Team):
     if (mode === 'SINGLE') {
       const roster = getEnemyRosterForStage(stageNum);
-      const total = roster.length;
-      const backRowCount = Math.ceil(total / 2);
-      const frontRowCount = total - backRowCount;
+      const mlrsList = roster.filter((r) => r === 'mlrs');
+      const mobileList = roster.filter((r) => r !== 'mlrs');
 
-      // Put heavier/MLRS units slightly further back and Light/APC in front!
+      let idxB = 0;
+      // Fixed Enemy MLRS at TOP-LEFT corner (immovable, AI-controlled!)
+      mlrsList.forEach((_, mIdx) => {
+        const mx = 48 + mIdx * 62;
+        const my = 48;
+        units.push(createUnit(`B${idxB++}`, 'B', 'mlrs', 'AI_MLRS', mx, my, { stationary: true }));
+      });
+
+      // Mobile Enemy Units (Light, APC, Tank) spread cleanly across enemy territory
+      const backRowCount = Math.ceil(mobileList.length / 2);
+      const frontRowCount = mobileList.length - backRowCount;
       const sortedFront = [];
       const sortedBack = [];
-      roster.forEach((uType) => {
+      mobileList.forEach((uType) => {
         if ((uType === 'light' || uType === 'apc') && sortedFront.length < frontRowCount) {
           sortedFront.push(uType);
         } else {
@@ -552,40 +543,58 @@ window.BattleEngine = (() => {
         sortedFront.push(sortedBack.shift());
       }
 
-      let idxB = 0;
+      const startXBack = mlrsList.length >= 2 ? 175 : 122;
       for (let i = 0; i < sortedBack.length; i++) {
         const fx = (i + 1) / (sortedBack.length + 1);
-        units.push(createUnit(`B${idxB++}`, 'B', sortedBack[i], W * (0.08 + fx * 0.84), 68));
+        const bx = startXBack + fx * (W - startXBack - 36);
+        units.push(createUnit(`B${idxB++}`, 'B', sortedBack[i], 'AI', bx, 72));
       }
       for (let i = 0; i < sortedFront.length; i++) {
         const fx = (i + 1) / (sortedFront.length + 1);
-        units.push(createUnit(`B${idxB++}`, 'B', sortedFront[i], W * (0.10 + fx * 0.80), 146));
+        const bx = 56 + fx * (W - 112);
+        units.push(createUnit(`B${idxB++}`, 'B', sortedFront[i], 'AI', bx, 148));
       }
     } else {
-      const enemyFormation = [
-        { id: 'B0', type: 'light', x: W * 0.83, y: 120 },
-        { id: 'B1', type: 'apc',   x: W * 0.61, y: 102 },
-        { id: 'B2', type: 'tank',  x: W * 0.39, y: 102 },
-        { id: 'B3', type: 'mlrs',  x: W * 0.17, y: 82 }
-      ];
-      enemyFormation.forEach((u) => {
-        units.push(createUnit(u.id, 'B', u.type, u.x, u.y));
-      });
+      // Multiplayer 4v4: Guest has AI light, AI apc, Guest HERO TANK, and Guest fixed MLRS at top-left!
+      units.push(
+        createUnit('B0', 'B', 'light', 'AI',        W * 0.80, 126),
+        createUnit('B1', 'B', 'apc',   'AI',        W * 0.28, 134),
+        createUnit('B2', 'B', 'tank',  'HERO_TANK', W * 0.52, 96, { isHeroTank: true, heroStyle: guestHeroStyle }),
+        createUnit('B3', 'B', 'mlrs',  'USER_MLRS', 48,       48, { stationary: true })
+      );
     }
 
-    units.forEach(resolveUnitObstacles);
+    units.forEach((u) => {
+      if (!u.stationary) resolveUnitObstacles(u);
+    });
 
-    // Free Bonus Starter Boost (Single mode): held and triggered immediately when user takes control of a vehicle!
+    // Free Bonus Starter Boost (Single mode -> directly boosts User's Hero Tank!)
     if (options.starterBoost && mode === 'SINGLE') {
-      pendingStarterBoostA = (options.starterBoost === 'invincible' || options.starterBoost === 'rapid_fire')
-        ? options.starterBoost
-        : (Math.random() < 0.5 ? 'invincible' : 'rapid_fire');
+      const hero = getHeroTank('A');
+      if (hero) {
+        const boostType = (options.starterBoost === 'invincible' || options.starterBoost === 'rapid_fire')
+          ? options.starterBoost
+          : (Math.random() < 0.5 ? 'invincible' : 'rapid_fire');
+        const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
+        if (boostType === 'invincible') {
+          hero.invincibleTimer = BONUS_BOOST_DURATION;
+          itemBannerText = t('bannerStarterInvincible');
+          spawnBurst(hero.x, hero.y, '#fde047', 22);
+        } else {
+          hero.rapidFireTimer = BONUS_BOOST_DURATION;
+          hero.hasWeaponReady = true;
+          itemBannerText = t('bannerStarterRapid');
+          spawnBurst(hero.x, hero.y, '#38bdf8', 22);
+        }
+        itemBannerTimer = 3.0;
+        if (window.BattleAudio.itemPickup) window.BattleAudio.itemPickup(boostType === 'invincible');
+      }
     }
 
     running = true;
     handleResize();
     emitHud();
-    const readyTxt = window.BattleI18N ? window.BattleI18N.t('bannerReady') : '⚔️ 전투 배치 완료!';
+    const readyTxt = window.BattleI18N ? window.BattleI18N.t('bannerReady') : '⚔️ 출격 준비 완료! ⚔️';
     if (callbacks.onBanner) callbacks.onBanner(readyTxt);
     if (window.BattleAudio.matchReady) window.BattleAudio.matchReady();
 
@@ -608,16 +617,17 @@ window.BattleEngine = (() => {
 
   function resetInputs() {
     keys.up = keys.down = keys.left = keys.right = keys.space = false;
-    localInput.selectedId = null;
+    mlrsArmedLocal = false;
     localInput.moveTarget = null;
     localInput.charging = false;
     localInput.fireTarget = null;
-    guestInput.selectedId = null;
+    localInput.mlrsFireTarget = null;
     guestInput.dx = 0;
     guestInput.dy = 0;
     guestInput.moveTarget = null;
     guestInput.charging = false;
     guestInput.fireTarget = null;
+    guestInput.mlrsFireTarget = null;
   }
 
   function isGuestView() {
@@ -628,100 +638,27 @@ window.BattleEngine = (() => {
     return isGuestView() ? 'B' : 'A';
   }
 
-  function getUnitById(id) {
-    if (!id) return null;
-    return units.find((u) => u.id === id) || null;
+  function getHeroTank(team) {
+    return units.find((u) => u.team === team && u.role === 'HERO_TANK') || null;
   }
 
-  function getMyControlledUnit() {
-    const id = isGuestView() ? controlledIdB : controlledIdA;
-    const u = getUnitById(id);
-    return (u && u.alive) ? u : null;
+  function getUserMlrs(team) {
+    return units.find((u) => u.team === team && u.role === 'USER_MLRS') || null;
+  }
+
+  function getMyHeroTank() {
+    return getHeroTank(getMyTeam());
+  }
+
+  function getMyMlrs() {
+    return getUserMlrs(getMyTeam());
   }
 
   function getActiveObstacles() {
     return obstaclesCleared ? [] : obstacles;
   }
 
-  function applyPendingStarterBoostIfAny(u) {
-    if (!pendingStarterBoostA || u.team !== 'A' || mode !== 'SINGLE') return;
-    const boostType = pendingStarterBoostA;
-    pendingStarterBoostA = null;
-    const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
-    if (boostType === 'invincible') {
-      u.invincibleTimer = BONUS_BOOST_DURATION;
-      itemBannerText = t('bannerStarterInvincible');
-      spawnBurst(u.x, u.y, '#fde047', 22);
-    } else {
-      u.rapidFireTimer = BONUS_BOOST_DURATION;
-      u.hasWeaponReady = true;
-      itemBannerText = t('bannerStarterRapid');
-      spawnBurst(u.x, u.y, '#38bdf8', 22);
-    }
-    itemBannerTimer = 2.8;
-    if (window.BattleAudio.itemPickup) window.BattleAudio.itemPickup(boostType === 'invincible');
-  }
-
-  function selectLocalUnit(u) {
-    if (!u || !u.alive || u.team !== getMyTeam()) return;
-    const prevId = isGuestView() ? controlledIdB : controlledIdA;
-    if (prevId === u.id) return;
-
-    // Release previous unit immediately back to AI!
-    if (prevId) {
-      const prev = getUnitById(prevId);
-      if (prev && prev.alive) {
-        prev.isCharging = false;
-        prev.aiThinkTimer = 0.05;
-        prev.aiCooldown = 0.2;
-        prev.aiGoalX = prev.x;
-        prev.aiGoalY = prev.y;
-      }
-    }
-
-    if (isGuestView()) {
-      controlledIdB = u.id;
-    } else {
-      controlledIdA = u.id;
-    }
-    localInput.selectedId = u.id;
-    localInput.moveTarget = null;
-    localInput.charging = false;
-    localInput.fireTarget = null;
-
-    const sy = worldToScreenY(u.y);
-    selectIndicator = { x: u.x, y: sy, life: 0.55 };
-
-    if (window.BattleAudio.selectUnit) window.BattleAudio.selectUnit();
-    applyPendingStarterBoostIfAny(u);
-
-    const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
-    const unitLabel = window.BattleI18N ? window.BattleI18N.getUnitName(u.unitType) : u.unitType;
-    switchBannerText = t('bannerSwitchedUnit', { unit: unitLabel });
-    switchBannerTimer = 1.35;
-
-    if (isGuestView() && callbacks.onGuestInput) {
-      callbacks.onGuestInput(buildGuestInputPacket(false));
-    }
-  }
-
-  function findAlliedUnitAtPoint(wx, wy) {
-    const myTeam = getMyTeam();
-    let best = null;
-    let bestDist = CHAR_RADIUS + 18; // Generous tap/click radius (~40px)
-    for (let i = 0; i < units.length; i++) {
-      const u = units[i];
-      if (!u.alive || u.team !== myTeam) continue;
-      const d = Math.hypot(u.x - wx, u.y - wy);
-      if (d < bestDist) {
-        bestDist = d;
-        best = u;
-      }
-    }
-    return best;
-  }
-
-  // ==================== INPUT HANDLING (PC + TOUCH) ====================
+  // ==================== INPUT HANDLING (HERO TANK + SPECIAL MLRS) ====================
   function screenToWorld(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     const sx = ((clientX - rect.left) / rect.width) * W;
@@ -745,13 +682,44 @@ window.BattleEngine = (() => {
     return Boolean(u && u.alive && (u.hasWeaponReady || u.rapidFireTimer > 0));
   }
 
-  function triggerLocalFire(wx, wy) {
-    const myUnit = getMyControlledUnit();
-    if (!canUnitFireNow(myUnit)) return;
+  function toggleArmMyMlrs() {
+    const mlrs = getMyMlrs();
+    if (!mlrs || !mlrs.alive || !mlrs.hasWeaponReady) return false;
+    mlrsArmedLocal = !mlrsArmedLocal;
+    if (mlrsArmedLocal) {
+      selectIndicator = { x: mlrs.x, y: worldToScreenY(mlrs.y), life: 0.55 };
+      window.BattleAudio.selectUnit();
+      const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
+      specialBannerText = t('bannerMlrsArmed');
+      specialBannerTimer = 2.4;
+    } else {
+      window.BattleAudio.click();
+      specialBannerTimer = 0;
+    }
+    return true;
+  }
+
+  function triggerLocalHeroFire(wx, wy) {
+    const hero = getMyHeroTank();
+    if (!canUnitFireNow(hero)) return;
     localInput.fireTarget = { x: wx, y: wy };
     localInput.charging = false;
     if (isGuestView() && callbacks.onGuestInput) {
-      callbacks.onGuestInput(buildGuestInputPacket(true));
+      callbacks.onGuestInput(buildGuestInputPacket(true, false));
+    }
+  }
+
+  function triggerLocalMlrsLaunch(wx, wy) {
+    const mlrs = getMyMlrs();
+    if (!mlrs || !mlrs.alive || !mlrs.hasWeaponReady) {
+      mlrsArmedLocal = false;
+      return;
+    }
+    mlrsArmedLocal = false;
+    specialBannerTimer = 0;
+    localInput.mlrsFireTarget = { x: wx, y: wy };
+    if (isGuestView() && callbacks.onGuestInput) {
+      callbacks.onGuestInput(buildGuestInputPacket(false, true));
     }
   }
 
@@ -764,8 +732,8 @@ window.BattleEngine = (() => {
 
     window.addEventListener('keydown', (e) => {
       if (!running) return;
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', ' '].includes(e.key) || e.code === 'Space') {
-        if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
         e.preventDefault();
       }
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
@@ -773,13 +741,8 @@ window.BattleEngine = (() => {
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
       if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
       if (e.code === 'Space') keys.space = true;
-
-      // Quick keyboard 1-4 vehicle switching shortcut!
-      if (['1', '2', '3', '4'].includes(e.key) && (!document.activeElement || document.activeElement.tagName !== 'INPUT')) {
-        const idx = Number(e.key) - 1;
-        const prefix = getMyTeam();
-        const target = getUnitById(`${prefix}${idx}`);
-        if (target && target.alive) selectLocalUnit(target);
+      if (e.key === 'r' || e.key === 'R' || e.key === 'e' || e.key === 'E') {
+        toggleArmMyMlrs();
       }
     });
 
@@ -802,13 +765,14 @@ window.BattleEngine = (() => {
       e.preventDefault();
 
       const pos = screenToWorld(e.clientX, e.clientY);
-      const myUnit = getMyControlledUnit();
+      const hero = getMyHeroTank();
+      const mlrs = getMyMlrs();
       const isMouse = e.pointerType === 'mouse';
       const isRightBtn = isMouse && e.button === 2;
 
-      // Desktop Right-Click Hold -> Charge / Resupply Weapon
+      // Desktop Right-Click Hold -> Charge Hero Tank Cannon!
       if (isRightBtn) {
-        if (!myUnit) return;
+        if (!hero || !hero.alive) return;
         pointerState.active = true;
         pointerState.pointerId = e.pointerId;
         pointerState.isRightButton = true;
@@ -818,38 +782,40 @@ window.BattleEngine = (() => {
         return;
       }
 
-      // 1. Check if clicking/tapping on an Allied Vehicle (bottom half) -> Switch Control!
-      if (pos.sy >= MID_Y) {
-        const clickedAlly = findAlliedUnitAtPoint(pos.wx, pos.wy);
-        if (clickedAlly) {
-          if (!myUnit || clickedAlly.id !== myUnit.id) {
-            // Switch control to this clicked vehicle immediately!
-            selectLocalUnit(clickedAlly);
-            return;
+      // 1. Check if User clicked/tapped their Fixed MLRS Special Weapon (bottom-right corner)!
+      if (mlrs && mlrs.alive) {
+        const distMlrs = Math.hypot(pos.wx - mlrs.x, pos.wy - mlrs.y);
+        if (distMlrs <= 46) {
+          if (mlrs.hasWeaponReady) {
+            toggleArmMyMlrs();
           }
-          // Clicking & holding directly on the ALREADY controlled vehicle -> Charge weapon!
-          startHoldWatch(e, pos, true);
           return;
         }
       }
 
-      // If no vehicle is currently controlled yet, ignore ground/fire clicks (all 4 are on AI until clicked)
-      if (!myUnit) return;
-
-      // 2. Click/Tap on ENEMY territory (top half on screen) -> Fire weapon!
+      // 2. Click/Tap on ENEMY territory (top half on screen):
       if (pos.sy < MID_Y) {
-        if (canUnitFireNow(myUnit)) {
-          triggerLocalFire(pos.wx, pos.wy);
+        // Priority A: If User MLRS is ARMED, fire MLRS right onto the clicked enemy ground!
+        if (mlrsArmedLocal && mlrs && mlrs.alive && mlrs.hasWeaponReady) {
+          triggerLocalMlrsLaunch(pos.wx, pos.wy);
           return;
         }
-        // Long-press while not ready -> start charging weapon!
-        startHoldWatch(e, pos, false);
+        // Priority B: Fire User's Hero Tank cannon!
+        if (hero && hero.alive) {
+          if (canUnitFireNow(hero)) {
+            triggerLocalHeroFire(pos.wx, pos.wy);
+            return;
+          }
+          startHoldWatch(e, pos);
+        }
         return;
       }
 
-      // 3. Click/Tap on OWN territory ground -> Move (or long-press to Charge)!
-      if (canUnitFireNow(myUnit)) {
-        // Already charged -> move immediately on tap/click/drag!
+      // 3. Click/Tap on OWN territory (bottom half on screen) -> Controls ONLY Hero Tank!
+      // (Light Recon & APC are AI-only and cannot be controlled!)
+      if (!hero || !hero.alive) return;
+
+      if (canUnitFireNow(hero)) {
         clearPointerTimer();
         pointerState.active = true;
         pointerState.pointerId = e.pointerId;
@@ -860,15 +826,11 @@ window.BattleEngine = (() => {
         pointerState.curScreenY = pos.sy;
         pointerState.isLongPressCharging = false;
         pointerState.movedFar = false;
-        pointerState.startedOnControlled = false;
         localInput.charging = false;
         setLocalMoveTarget(pos.wx, pos.wy, pos.sx, pos.sy);
         try { canvas.setPointerCapture(e.pointerId); } catch {}
       } else {
-        // Not charged yet:
-        // - Short tap/click or drag moves smoothly!
-        // - Holding still (>= 210ms) charges weapon resupply (works on BOTH Touch & Mouse)!
-        startHoldWatch(e, pos, false);
+        startHoldWatch(e, pos);
       }
     });
 
@@ -881,10 +843,10 @@ window.BattleEngine = (() => {
       if (pointerState.isRightButton) return;
 
       const dist = Math.hypot(pos.sx - pointerState.startScreenX, pos.sy - pointerState.startScreenY);
-      const myUnit = getMyControlledUnit();
-      if (!myUnit) return;
+      const hero = getMyHeroTank();
+      if (!hero || !hero.alive) return;
 
-      if (canUnitFireNow(myUnit) && !pointerState.startedOnControlled) {
+      if (canUnitFireNow(hero)) {
         if (pos.sy >= MID_Y) {
           setLocalMoveTarget(pos.wx, pos.wy, pos.sx, pos.sy);
         }
@@ -904,7 +866,6 @@ window.BattleEngine = (() => {
       const wasRight = pointerState.isRightButton;
       const wasCharging = pointerState.isLongPressCharging;
       const movedFar = pointerState.movedFar;
-      const startedOnControlled = pointerState.startedOnControlled;
       const sx = pointerState.startScreenX;
       const sy = pointerState.startScreenY;
 
@@ -914,11 +875,10 @@ window.BattleEngine = (() => {
       pointerState.isRightButton = false;
       pointerState.isLongPressCharging = false;
       pointerState.movedFar = false;
-      pointerState.startedOnControlled = false;
 
       if (wasRight || wasCharging) {
         localInput.charging = false;
-      } else if (!movedFar && !startedOnControlled && sy >= MID_Y) {
+      } else if (!movedFar && sy >= MID_Y) {
         const wy = isGuestView() ? H - sy : sy;
         setLocalMoveTarget(sx, wy, sx, sy);
       }
@@ -928,7 +888,7 @@ window.BattleEngine = (() => {
     canvas.addEventListener('pointercancel', endPointer);
   }
 
-  function startHoldWatch(e, pos, startedOnControlled) {
+  function startHoldWatch(e, pos) {
     clearPointerTimer();
     pointerState.active = true;
     pointerState.pointerId = e.pointerId;
@@ -939,7 +899,6 @@ window.BattleEngine = (() => {
     pointerState.curScreenY = pos.sy;
     pointerState.isLongPressCharging = false;
     pointerState.movedFar = false;
-    pointerState.startedOnControlled = startedOnControlled;
     try { canvas.setPointerCapture(e.pointerId); } catch {}
 
     pointerState.holdTimer = setTimeout(() => {
@@ -956,11 +915,10 @@ window.BattleEngine = (() => {
   }
 
   // ==================== MULTIPLAYER SYNC HELPERS ====================
-  function buildGuestInputPacket(includeFire = false) {
+  function buildGuestInputPacket(includeFire = false, includeMlrs = false) {
     const dx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     const dy = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
     const pkt = {
-      sel: localInput.selectedId || null,
       dx,
       dy,
       mt: localInput.moveTarget ? [Math.round(localInput.moveTarget.x), Math.round(localInput.moveTarget.y)] : null,
@@ -970,26 +928,24 @@ window.BattleEngine = (() => {
       pkt.ft = [Math.round(localInput.fireTarget.x), Math.round(localInput.fireTarget.y)];
       localInput.fireTarget = null;
     }
+    if (includeMlrs && localInput.mlrsFireTarget) {
+      pkt.mf = [Math.round(localInput.mlrsFireTarget.x), Math.round(localInput.mlrsFireTarget.y)];
+      localInput.mlrsFireTarget = null;
+    }
     return pkt;
   }
 
   function applyGuestInputFromNetwork(pkt) {
     if (!pkt) return;
-    if (pkt.sel !== undefined) {
-      const target = getUnitById(pkt.sel);
-      if (target && target.alive && target.team === 'B') {
-        controlledIdB = target.id;
-      } else if (!pkt.sel) {
-        controlledIdB = null;
-      }
-    }
-    guestInput.selectedId = controlledIdB;
     guestInput.dx = Number(pkt.dx) || 0;
     guestInput.dy = Number(pkt.dy) || 0;
     guestInput.moveTarget = Array.isArray(pkt.mt) ? { x: pkt.mt[0], y: pkt.mt[1] } : null;
     guestInput.charging = Boolean(pkt.ch);
     if (Array.isArray(pkt.ft)) {
       guestInput.fireTarget = { x: pkt.ft[0], y: pkt.ft[1] };
+    }
+    if (Array.isArray(pkt.mf)) {
+      guestInput.mlrsFireTarget = { x: pkt.mf[0], y: pkt.mf[1] };
     }
   }
 
@@ -998,8 +954,6 @@ window.BattleEngine = (() => {
       t: Math.round(timeLeft * 10) / 10,
       sc: Math.round(startCountdown * 10) / 10,
       oc: obstaclesCleared ? 1 : 0,
-      ca: controlledIdA,
-      cb: controlledIdB,
       u: units.map((u) => [
         Math.round(u.x),
         Math.round(u.y),
@@ -1048,8 +1002,6 @@ window.BattleEngine = (() => {
     if (!snap || mode !== 'MULTI_GUEST') return;
     timeLeft = snap.t;
     startCountdown = snap.sc;
-    controlledIdA = snap.ca || null;
-    controlledIdB = snap.cb || null;
 
     if (snap.oc === 1 && !obstaclesCleared) {
       triggerObstaclesVanish();
@@ -1077,21 +1029,22 @@ window.BattleEngine = (() => {
 
         if (prevAlive && !u.alive) {
           spawnExplosion(u.x, u.y, 1.0);
-          window.BattleAudio.destroyVehicle(u.team !== 'B', u.id === controlledIdB);
+          window.BattleAudio.destroyVehicle(u.team !== 'B', u.team === 'B' && u.isHeroTank);
+          if (u.team === 'B' && u.role === 'USER_MLRS') mlrsArmedLocal = false;
         } else if (u.alive && u.hp < prevHp) {
           spawnBurst(u.x, u.y, '#fbbf24', 10);
           window.BattleAudio.hitArmor(u.team !== 'B');
         }
-        if (!prevReady && u.hasWeaponReady && u.id === controlledIdB && u.rapidFireTimer <= 0) {
+        if (!prevReady && u.hasWeaponReady && u.team === 'B' && (u.isHeroTank || u.role === 'USER_MLRS') && u.rapidFireTimer <= 0) {
           window.BattleAudio.weaponReady();
         }
-        if (prevInv <= 0 && u.invincibleTimer > 0 && u.id === controlledIdB) {
+        if (prevInv <= 0 && u.invincibleTimer > 0 && u.team === 'B' && u.isHeroTank) {
           const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
           itemBannerText = t('bannerGotInvincible');
           itemBannerTimer = 2.2;
           if (window.BattleAudio.itemPickup) window.BattleAudio.itemPickup(true);
         }
-        if (prevRf <= 0 && u.rapidFireTimer > 0 && u.id === controlledIdB) {
+        if (prevRf <= 0 && u.rapidFireTimer > 0 && u.team === 'B' && u.isHeroTank) {
           const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
           itemBannerText = t('bannerGotRapid');
           itemBannerTimer = 2.2;
@@ -1103,9 +1056,7 @@ window.BattleEngine = (() => {
     if (Array.isArray(snap.p)) {
       const incomingIds = new Set(snap.p.map((a) => a[0]));
       projectiles.forEach((oldPr) => {
-        if (!incomingIds.has(oldPr.id)) {
-          spawnBurst(oldPr.x, oldPr.y, '#fbbf24', 6);
-        }
+        if (!incomingIds.has(oldPr.id)) spawnBurst(oldPr.x, oldPr.y, '#fbbf24', 6);
       });
       projectiles = snap.p.map((a) => ({
         id: a[0],
@@ -1178,12 +1129,10 @@ window.BattleEngine = (() => {
 
     updateAmbient(dt);
 
-    if (obstaclesCleared && obstacleFadeAlpha > 0) {
-      obstacleFadeAlpha = Math.max(0, obstacleFadeAlpha - dt * 1.9);
-    }
+    if (obstaclesCleared && obstacleFadeAlpha > 0) obstacleFadeAlpha = Math.max(0, obstacleFadeAlpha - dt * 1.9);
     if (showdownBannerTimer > 0) showdownBannerTimer = Math.max(0, showdownBannerTimer - dt);
     if (itemBannerTimer > 0) itemBannerTimer = Math.max(0, itemBannerTimer - dt);
-    if (switchBannerTimer > 0) switchBannerTimer = Math.max(0, switchBannerTimer - dt);
+    if (specialBannerTimer > 0) specialBannerTimer = Math.max(0, specialBannerTimer - dt);
     if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 28);
 
     if (mode === 'MULTI_GUEST') {
@@ -1237,6 +1186,8 @@ window.BattleEngine = (() => {
   function updateBannerState() {
     if (!callbacks.onBanner) return;
     const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
+    const myHero = getMyHeroTank();
+    const myMlrs = getMyMlrs();
     if (startCountdown > 0.45) {
       callbacks.onBanner(t('bannerReady'));
     } else if (startCountdown > 0) {
@@ -1245,19 +1196,23 @@ window.BattleEngine = (() => {
       callbacks.onBanner(t('bannerShowdown'));
     } else if (itemBannerTimer > 0 && itemBannerText) {
       callbacks.onBanner(itemBannerText);
-    } else if (switchBannerTimer > 0 && switchBannerText) {
-      callbacks.onBanner(switchBannerText);
+    } else if (mlrsArmedLocal && myMlrs && myMlrs.alive && myMlrs.hasWeaponReady) {
+      callbacks.onBanner(t('bannerMlrsArmed'));
+    } else if (specialBannerTimer > 0 && specialBannerText) {
+      callbacks.onBanner(specialBannerText);
+    } else if (myHero && !myHero.alive && !matchEnded) {
+      callbacks.onBanner(myMlrs && myMlrs.alive ? t('bannerHeroDownMlrs') : t('bannerSpectate'));
     } else {
       callbacks.onBanner('');
     }
   }
 
   function updateGuestClient(dt, ts) {
-    const myUnit = getMyControlledUnit();
+    const hero = getMyHeroTank();
     if (keys.up || keys.down || keys.left || keys.right) {
       localInput.moveTarget = null;
-    } else if (myUnit && localInput.moveTarget) {
-      if (Math.hypot(localInput.moveTarget.x - myUnit.x, localInput.moveTarget.y - myUnit.y) < 16) {
+    } else if (hero && localInput.moveTarget) {
+      if (Math.hypot(localInput.moveTarget.x - hero.x, localInput.moveTarget.y - hero.y) < 16) {
         localInput.moveTarget = null;
       }
     }
@@ -1279,7 +1234,7 @@ window.BattleEngine = (() => {
         u.vx += (instVx - u.vx) * (1 - Math.exp(-12 * dt));
         u.vy += (instVy - u.vy) * (1 - Math.exp(-12 * dt));
       }
-      updateUnitKinematics(u, dt, PLAYER_BASE_SPEED);
+      if (!u.stationary) updateUnitKinematics(u, dt, PLAYER_BASE_SPEED);
     });
 
     projectiles.forEach((pr) => {
@@ -1290,7 +1245,8 @@ window.BattleEngine = (() => {
     if (ts - lastGuestInputAt >= 55 && callbacks.onGuestInput) {
       lastGuestInputAt = ts;
       const hasFire = Boolean(localInput.fireTarget);
-      callbacks.onGuestInput(buildGuestInputPacket(hasFire));
+      const hasMlrs = Boolean(localInput.mlrsFireTarget);
+      callbacks.onGuestInput(buildGuestInputPacket(hasFire, hasMlrs));
     }
   }
 
@@ -1338,12 +1294,12 @@ window.BattleEngine = (() => {
       }
     }
 
+    const heroA = getHeroTank('A');
+
     // Update all units
     units.forEach((u) => {
       if (!u.alive) {
-        if (u.deadAlpha > 0) {
-          u.deadAlpha = Math.max(0, u.deadAlpha - dt * 1.25);
-        }
+        if (u.deadAlpha > 0) u.deadAlpha = Math.max(0, u.deadAlpha - dt * 1.25);
         return;
       }
 
@@ -1357,7 +1313,7 @@ window.BattleEngine = (() => {
         u.charge = 0;
       }
 
-      // Process sequential burst shots (Light MG 2 shots / APC Autocannon 2 shots!)
+      // Process sequential burst shots (Light MG & APC Autocannon)
       if (u.pendingBursts.length > 0) {
         for (let b = u.pendingBursts.length - 1; b >= 0; b--) {
           u.pendingBursts[b].delay -= dt;
@@ -1368,21 +1324,45 @@ window.BattleEngine = (() => {
         }
       }
 
-      const isControlledA = (u.id === controlledIdA);
-      const isControlledB = (mode === 'MULTI_HOST' && u.id === controlledIdB);
-
-      if (isControlledA) {
-        updateHumanUnit(u, dt, {
+      if (u.role === 'HERO_TANK' && u.team === 'A') {
+        updateHeroTank(u, dt, {
           dx: (keys.right ? 1 : 0) - (keys.left ? 1 : 0),
           dy: (keys.down ? 1 : 0) - (keys.up ? 1 : 0),
           moveTarget: localInput.moveTarget,
           charging: localInput.charging || keys.space,
           fireTarget: localInput.fireTarget
         }, () => { localInput.fireTarget = null; }, true);
-      } else if (isControlledB) {
-        updateHumanUnit(u, dt, guestInput, () => { guestInput.fireTarget = null; }, false);
+      } else if (u.role === 'HERO_TANK' && u.team === 'B' && mode === 'MULTI_HOST') {
+        updateHeroTank(u, dt, guestInput, () => { guestInput.fireTarget = null; }, false);
+      } else if (u.role === 'USER_MLRS') {
+        const pendingLaunch = u.team === 'A' ? localInput.mlrsFireTarget : guestInput.mlrsFireTarget;
+        const clearLaunch = () => {
+          if (u.team === 'A') localInput.mlrsFireTarget = null;
+          else guestInput.mlrsFireTarget = null;
+        };
+        updateUserMlrs(u, dt, pendingLaunch, clearLaunch, u.team === 'A');
+      } else if (u.role === 'AI_MLRS') {
+        updateStationaryEnemyMlrs(u, dt, enemyAiConfig);
       } else {
-        const cfg = u.team === 'B' ? enemyAiConfig : allyAiConfig;
+        // Mobile AI units (Allied Light/APC + Enemy Light/APC/Tank)
+        let cfg = u.team === 'B' ? enemyAiConfig : allyAiConfig;
+        if (mode === 'SINGLE' && heroA && !heroA.alive) {
+          if (u.team === 'B') {
+            cfg = {
+              ...cfg,
+              chargeTimeMul: Math.max(0.76, cfg.chargeTimeMul * 0.88),
+              aimSpread: Math.max(0.01, cfg.aimSpread * 0.78),
+              postFireCooldown: Math.max(0.12, cfg.postFireCooldown * 0.82)
+            };
+          } else {
+            cfg = {
+              ...cfg,
+              chargeTimeMul: cfg.chargeTimeMul * 1.22,
+              aimSpread: Math.min(0.54, cfg.aimSpread + 0.09),
+              dodgeSkill: Math.max(0.02, cfg.dodgeSkill * 0.55)
+            };
+          }
+        }
         updateAiUnit(u, dt, cfg);
       }
     });
@@ -1427,6 +1407,7 @@ window.BattleEngine = (() => {
 
   function triggerEnd(winnerTeam, reason) {
     matchEnded = true;
+    mlrsArmedLocal = false;
     pendingOutcome = {
       winnerTeam,
       reason,
@@ -1437,47 +1418,120 @@ window.BattleEngine = (() => {
     emitHud();
   }
 
-  // ==================== HUMAN-CONTROLLED VEHICLE UPDATE ====================
-  function updateHumanUnit(u, dt, inp, clearFireFn, playLocalAudio) {
-    const spec = WEAPON_SPECS[u.unitType];
+  // ==================== USER MLRS SPECIAL WEAPON (AUTO-CHARGE, MANUAL FIRE ONLY!) ====================
+  function updateUserMlrs(u, dt, launchTarget, clearLaunchFn, playLocalAudio) {
+    u.vx = 0;
+    u.vy = 0;
+    u.aimAngle += (0 - u.aimAngle) * (1 - Math.exp(-2.2 * dt));
+
+    // Fire ONLY when user explicitly armed MLRS & tapped enemy ground!
+    if (launchTarget && u.hasWeaponReady) {
+      fireUnitWeapon(u, launchTarget.x, launchTarget.y);
+      u.hasWeaponReady = false;
+      u.charge = 0;
+      u.isCharging = true;
+      clearLaunchFn();
+      return;
+    } else if (launchTarget) {
+      clearLaunchFn();
+    }
+
+    // Automatically charge continuously until full (7.0s), then wait patiently for user!
+    if (!u.hasWeaponReady) {
+      u.isCharging = true;
+      u.charge += dt / WEAPON_SPECS.mlrs.chargeTime;
+      if (u.charge >= 1) {
+        u.charge = 0;
+        u.isCharging = false;
+        u.hasWeaponReady = true;
+        spawnBurst(u.x, u.y, '#4ade80', 14);
+        if (playLocalAudio) {
+          window.BattleAudio.weaponReady();
+          const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
+          specialBannerText = t('bannerMlrsReady');
+          specialBannerTimer = 2.0;
+        }
+      }
+    }
+  }
+
+  // ==================== STATIONARY ENEMY MLRS AI (FIXED TOP-LEFT) ====================
+  function updateStationaryEnemyMlrs(u, dt, cfg) {
+    u.vx = 0;
+    u.vy = 0;
+    u.aimAngle += (0 - u.aimAngle) * (1 - Math.exp(-2.2 * dt));
+
+    const enemies = units.filter((c) => c.alive && c.team !== u.team);
+    if (enemies.length === 0) return;
+
+    u.aiCooldown = Math.max(0, u.aiCooldown - dt);
+
+    if (!u.hasWeaponReady) {
+      u.isCharging = true;
+      const effCharge = WEAPON_SPECS.mlrs.chargeTime * cfg.chargeTimeMul;
+      u.charge += dt / effCharge;
+      if (u.charge >= 1) {
+        u.charge = 0;
+        u.isCharging = false;
+        u.hasWeaponReady = true;
+        u.aiCooldown = 0.45 + Math.random() * 0.55;
+      }
+      return;
+    }
+
+    if (u.aiCooldown <= 0) {
+      const target = pickBestTarget(u, enemies, cfg);
+      const flightTime = WEAPON_SPECS.mlrs.flightDuration;
+      let aimX = target.x + target.vx * flightTime * cfg.leadFactor;
+      let aimY = target.y + target.vy * flightTime * cfg.leadFactor;
+      const eb = getTerritoryBounds(target.team);
+      const ang = Math.random() * Math.PI * 2;
+      const rad = Math.random() * cfg.mlrsScatter;
+      aimX = Math.max(30, Math.min(W - 30, aimX + Math.cos(ang) * rad));
+      aimY = Math.max(eb.minY, Math.min(eb.maxY, aimY + Math.sin(ang) * rad));
+
+      fireUnitWeapon(u, aimX, aimY);
+      u.aiCooldown = cfg.postFireCooldown * (0.9 + Math.random() * 0.5);
+    }
+  }
+
+  // ==================== USER HERO TANK UPDATE ====================
+  function updateHeroTank(u, dt, inp, clearFireFn, playLocalAudio) {
+    const spec = WEAPON_SPECS.tank;
     const maxSpeed = PLAYER_BASE_SPEED * spec.speedMul;
 
     if (inp.fireTarget && (u.hasWeaponReady || u.rapidFireTimer > 0)) {
       if (u.fireMicroCd <= 0) {
         fireUnitWeapon(u, inp.fireTarget.x, inp.fireTarget.y);
-        u.fireMicroCd = u.rapidFireTimer > 0 ? (u.unitType === 'mlrs' ? 0.45 : 0.22) : 0.08;
-        if (u.rapidFireTimer > 0) {
-          u.hasWeaponReady = true;
-        }
+        u.fireMicroCd = u.rapidFireTimer > 0 ? 0.20 : 0.08;
+        if (u.rapidFireTimer > 0) u.hasWeaponReady = true;
       }
       clearFireFn();
     } else if (inp.fireTarget) {
       clearFireFn();
     }
 
-    // Weapon Resupply / Charging
     if (inp.charging && !u.hasWeaponReady && u.rapidFireTimer <= 0) {
       u.isCharging = true;
       moveUnitSmooth(u, 0, 0, maxSpeed, dt, 18);
-      u.charge += dt / spec.chargeTime;
+      u.charge += dt / spec.chargeTime; // Exact 2.0s!
       u.packSoundTick += dt;
 
-      // Resupply energy / brass ammo sparks converging on vehicle!
       if (Math.random() < dt * 15) {
         const ang = Math.random() * Math.PI * 2;
-        const rad = 18 + Math.random() * 14;
+        const rad = 20 + Math.random() * 14;
         particles.push({
           x: u.x + Math.cos(ang) * rad,
           y: u.y + Math.sin(ang) * rad,
-          vx: -Math.cos(ang) * 44,
-          vy: -Math.sin(ang) * 44,
+          vx: -Math.cos(ang) * 46,
+          vy: -Math.sin(ang) * 46,
           g: 0,
-          r: 2.0 + Math.random() * 2.0,
+          r: 2.1 + Math.random() * 2.0,
           color: Math.random() < 0.6 ? '#fde047' : '#4ade80',
           life: 0.32
         });
       }
-      if (playLocalAudio && u.packSoundTick >= 0.28) {
+      if (playLocalAudio && u.packSoundTick >= 0.26) {
         u.packSoundTick = 0;
         window.BattleAudio.chargeTick(u.charge);
       }
@@ -1485,13 +1539,13 @@ window.BattleEngine = (() => {
         u.charge = 0;
         u.isCharging = false;
         u.hasWeaponReady = true;
-        spawnBurst(u.x, u.y, '#4ade80', 12);
+        spawnBurst(u.x, u.y, '#4ade80', 14);
         if (playLocalAudio) window.BattleAudio.weaponReady();
       }
       return;
     } else {
       u.isCharging = false;
-      u.charge = Math.max(0, u.charge - dt * 1.4);
+      u.charge = Math.max(0, u.charge - dt * 1.6);
     }
 
     let tvx = 0;
@@ -1520,13 +1574,13 @@ window.BattleEngine = (() => {
     moveUnitSmooth(u, tvx, tvy, maxSpeed, dt, 14);
   }
 
-  // ==================== AI VEHICLE BRAIN ====================
+  // ==================== MOBILE AI VEHICLE BRAIN ====================
   function isSpotCrowded(x, y, selfU, minDist = 66) {
     for (let i = 0; i < units.length; i++) {
       const o = units[i];
       if (o === selfU || !o.alive || o.team !== selfU.team) continue;
       if (Math.hypot(o.x - x, o.y - y) < minDist) return true;
-      if (Math.hypot(o.aiGoalX - x, o.aiGoalY - y) < minDist * 0.8) return true;
+      if (!o.stationary && Math.hypot(o.aiGoalX - x, o.aiGoalY - y) < minDist * 0.8) return true;
     }
     return false;
   }
@@ -1548,12 +1602,7 @@ window.BattleEngine = (() => {
     for (let k = 0; k < 8; k++) {
       const cx = b.minX + 20 + Math.random() * (b.maxX - b.minX - 40);
       let cy;
-      if (u.unitType === 'mlrs') {
-        // MLRS prefers staying slightly deeper in the backline!
-        cy = u.team === 'A'
-          ? b.maxY - 22 - Math.random() * 110
-          : b.minY + 22 + Math.random() * 110;
-      } else if (preferForward) {
+      if (preferForward) {
         cy = u.team === 'A'
           ? b.minY + 18 + Math.random() * 120
           : b.maxY - 18 - Math.random() * 120;
@@ -1576,7 +1625,7 @@ window.BattleEngine = (() => {
       if (moveDist > 60 && moveDist < 260) score += 45;
 
       const enemies = units.filter((c) => c.alive && c.team !== u.team);
-      if (u.unitType === 'mlrs' || enemies.some((e) => !isLineBlockedByObstacle(cx, cy, e.x, e.y))) {
+      if (enemies.some((e) => !isLineBlockedByObstacle(cx, cy, e.x, e.y))) {
         score += 55;
       }
 
@@ -1642,7 +1691,6 @@ window.BattleEngine = (() => {
     u.aiThinkTimer -= dt;
     if (u.aiFlankTimer > 0) u.aiFlankTimer = Math.max(0, u.aiFlankTimer - dt);
 
-    // Anti-Stuck Watchdog
     if (!u.isCharging) {
       u.aiStuckTimer += dt;
       if (u.aiStuckTimer >= 0.7) {
@@ -1667,14 +1715,12 @@ window.BattleEngine = (() => {
       u.aiLastCheckY = u.y;
     }
 
-    // Maintain dodge commitment
     if (u.aiDodgeTimer > 0) {
       u.aiDodgeTimer = Math.max(0, u.aiDodgeTimer - dt);
       moveUnitSmooth(u, u.aiDodgeVx, u.aiDodgeVy, moveSpeed, dt, 9.5);
       return;
     }
 
-    // 1. Incoming Projectile OR MLRS Blast Zone Threat Detection & Smooth Dodge Reflex
     const threat = findIncomingThreat(u, cfg.dodgeDetectDist);
     if (threat && Math.random() < cfg.dodgeSkill) {
       if (threat.urgent || cfg.stage >= 15) {
@@ -1690,7 +1736,6 @@ window.BattleEngine = (() => {
       }
     }
 
-    // 2. Currently charging weapon resupply
     if (u.isCharging) {
       u.aiHoldTimer = 0;
       u.aiSeekTimer = 0;
@@ -1707,14 +1752,13 @@ window.BattleEngine = (() => {
       return;
     }
 
-    // 3. Weapon Ready -> Flank (unless MLRS) and Fire!
     if (u.hasWeaponReady || u.rapidFireTimer > 0) {
       u.aiHoldTimer += dt;
       u.aiSeekTimer = 0;
 
       const target = pickBestTarget(u, enemies, cfg);
       const dist = Math.hypot(target.x - u.x, target.y - u.y);
-      const flightTime = spec.isArcing ? spec.flightDuration : (dist / spec.projSpeed);
+      const flightTime = dist / spec.projSpeed;
 
       let aimX = target.x + target.vx * flightTime * cfg.leadFactor;
       let aimY = target.y + target.vy * flightTime * cfg.leadFactor;
@@ -1722,8 +1766,7 @@ window.BattleEngine = (() => {
       aimX = Math.max(26, Math.min(W - 26, aimX));
       aimY = Math.max(enemyBounds.minY, Math.min(enemyBounds.maxY, aimY));
 
-      // Direct fire weapons flank around cover; MLRS arcs OVER cover!
-      if (!spec.isArcing && cfg.losCheck && isLineBlockedByObstacle(u.x, u.y, aimX, aimY) && u.aiHoldTimer < 2.2) {
+      if (cfg.losCheck && isLineBlockedByObstacle(u.x, u.y, aimX, aimY) && u.aiHoldTimer < 2.2) {
         if (u.aiFlankTimer <= 0 || Math.hypot(u.aiFlankX - u.x, u.aiFlankY - u.y) < 18) {
           const flank = findClearFlankPoint(u, enemies);
           u.aiFlankX = flank.x;
@@ -1735,28 +1778,14 @@ window.BattleEngine = (() => {
       }
 
       if (u.aiCooldown <= 0) {
-        if (spec.isArcing) {
-          // MLRS fires onto enemy ground with slight skill-based scatter
-          const ang = Math.random() * Math.PI * 2;
-          const rad = Math.random() * cfg.mlrsScatter;
-          const tx = Math.max(30, Math.min(W - 30, aimX + Math.cos(ang) * rad));
-          const ty = Math.max(enemyBounds.minY, Math.min(enemyBounds.maxY, aimY + Math.sin(ang) * rad));
-          fireUnitWeapon(u, tx, ty);
-        } else {
-          const baseAngle = Math.atan2(aimY - u.y, aimX - u.x);
-          const spread = (Math.random() - 0.5) * 2 * cfg.aimSpread;
-          const finalAngle = baseAngle + spread;
-          const tx = u.x + Math.cos(finalAngle) * 320;
-          const ty = u.y + Math.sin(finalAngle) * 320;
-          fireUnitWeapon(u, tx, ty);
-        }
+        const baseAngle = Math.atan2(aimY - u.y, aimX - u.x);
+        const spread = (Math.random() - 0.5) * 2 * cfg.aimSpread;
+        const finalAngle = baseAngle + spread;
+        const tx = u.x + Math.cos(finalAngle) * 320;
+        const ty = u.y + Math.sin(finalAngle) * 320;
+        fireUnitWeapon(u, tx, ty);
 
-        if (u.rapidFireTimer > 0) {
-          u.hasWeaponReady = true;
-          u.aiCooldown = 0.42;
-        } else {
-          u.aiCooldown = cfg.postFireCooldown * (0.75 + Math.random() * 0.45);
-        }
+        u.aiCooldown = cfg.postFireCooldown * (0.75 + Math.random() * 0.45);
         u.aiHoldTimer = 0;
         u.aiFlankTimer = 0;
         u.aiThinkTimer = 0;
@@ -1772,7 +1801,6 @@ window.BattleEngine = (() => {
       }
     }
 
-    // 4. Needs Weapon Charge -> Find cover or open lane & charge
     u.aiHoldTimer = 0;
     u.aiSeekTimer += dt;
 
@@ -1823,21 +1851,19 @@ window.BattleEngine = (() => {
   }
 
   function findIncomingThreat(u, maxDist) {
-    // Check incoming MLRS strike zone first!
     for (let i = 0; i < rocketStrikes.length; i++) {
       const st = rocketStrikes[i];
       if (st.exploded || st.team === u.team) continue;
       const dx = u.x - st.targetX;
       const dy = u.y - st.targetY;
       const d = Math.hypot(dx, dy);
-      if (d < st.blastRadius + CHAR_RADIUS * 0.6) {
+      if (d < st.blastRadius + getUnitRadius(u) * 0.6) {
         const nx = d > 1 ? dx / d : (Math.random() < 0.5 ? 1 : -1);
         const ny = d > 1 ? dy / d : 0;
         return { urgent: true, evadeX: nx, evadeY: ny };
       }
     }
 
-    // Check incoming direct projectiles
     let best = null;
     for (let i = 0; i < projectiles.length; i++) {
       const pr = projectiles[i];
@@ -1853,7 +1879,7 @@ window.BattleEngine = (() => {
       const closestX = pr.x + pr.vx * ttc;
       const closestY = pr.y + pr.vy * ttc;
       const missDist = Math.hypot(u.x - closestX, u.y - closestY);
-      if (missDist < CHAR_RADIUS + pr.radius + 18) {
+      if (missDist < getUnitRadius(u) + pr.radius + 18) {
         if (!best || ttc < best.ttc) {
           const sLen = Math.hypot(pr.vx, pr.vy) || 1;
           const px = -pr.vy / sLen;
@@ -1956,12 +1982,18 @@ window.BattleEngine = (() => {
   // ==================== MOVEMENT & COLLISION PHYSICS ====================
   function getTerritoryBounds(team) {
     if (team === 'A') {
-      return { minX: 30, maxX: W - 30, minY: MID_Y + 34, maxY: H - 34 };
+      return { minX: 32, maxX: W - 32, minY: MID_Y + 34, maxY: H - 34 };
     }
-    return { minX: 30, maxX: W - 30, minY: 34, maxY: MID_Y - 34 };
+    return { minX: 32, maxX: W - 32, minY: 34, maxY: MID_Y - 34 };
   }
 
   function moveUnitSmooth(u, targetVx, targetVy, maxSpeed, dt, responsiveness = 12) {
+    if (u.stationary) {
+      u.vx = 0;
+      u.vy = 0;
+      return;
+    }
+
     const alpha = 1 - Math.exp(-responsiveness * dt);
     u.vx += (targetVx - u.vx) * alpha;
     u.vy += (targetVy - u.vy) * alpha;
@@ -1979,14 +2011,15 @@ window.BattleEngine = (() => {
     resolveUnitObstacles(u);
 
     const teamCount = units.filter((c) => c.team === u.team && c.alive).length;
-    const minSep = teamCount >= 8 ? CHAR_RADIUS * 1.72 : CHAR_RADIUS * 2.1;
+    const baseSep = teamCount >= 8 ? 1.80 : 2.15;
     units.forEach((other) => {
       if (other === u || !other.alive || other.team !== u.team) return;
+      const minSep = (getUnitRadius(u) + getUnitRadius(other)) * (other.stationary ? 1.15 : baseSep * 0.52);
       const dx = u.x - other.x;
       const dy = u.y - other.y;
       const d = Math.hypot(dx, dy);
       if (d > 0.1 && d < minSep) {
-        const push = (minSep - d) * Math.min(0.45, dt * 10);
+        const push = (minSep - d) * Math.min(0.5, dt * 11);
         u.x += (dx / d) * push;
         u.y += (dy / d) * push;
       }
@@ -2006,23 +2039,20 @@ window.BattleEngine = (() => {
     const targetLean = Math.max(-0.22, Math.min(0.22, (u.vx / Math.max(100, maxSpeed)) * 0.20));
     u.lean += (targetLean - u.lean) * (1 - Math.exp(-10 * dt));
 
-    // Slowly return turret aim toward center when not firing
     u.aimAngle += (0 - u.aimAngle) * (1 - Math.exp(-2.2 * dt));
 
     if (speed > 10) {
       u.walkPhase += dt * (4.5 + speed * 0.045);
-      // Tire / Tank Track impressions on battlefield dirt!
       if (Math.random() < dt * 9) {
-        const isTracked = u.unitType === 'tank' || u.unitType === 'mlrs';
+        const isTracked = u.unitType === 'tank';
         tracks.push({
           x: u.x,
-          y: u.y + (u.team === 'A' ? 14 : -14),
-          w: isTracked ? 28 : 22,
+          y: u.y + (u.team === 'A' ? 15 : -15),
+          w: isTracked ? 30 : 22,
           life: 1.8
         });
         if (tracks.length > 90) tracks.shift();
       }
-      // Subtle battlefield dust plumes behind wheels/tracks!
       if (speed > 45 && Math.random() < dt * 8) {
         particles.push({
           x: u.x - (u.vx / speed) * 14 + (Math.random() - 0.5) * 14,
@@ -2040,6 +2070,7 @@ window.BattleEngine = (() => {
 
   function resolveUnitObstacles(u) {
     const activeObs = getActiveObstacles();
+    const uRad = getUnitRadius(u);
     activeObs.forEach((o) => {
       const halfW = o.w * 0.48;
       const halfH = o.h * 0.44;
@@ -2048,13 +2079,13 @@ window.BattleEngine = (() => {
       const dx = u.x - closestX;
       const dy = u.y - closestY;
       const dist = Math.hypot(dx, dy);
-      if (dist < CHAR_RADIUS) {
+      if (dist < uRad) {
         if (dist > 0.001) {
-          const overlap = CHAR_RADIUS - dist;
+          const overlap = uRad - dist;
           u.x += (dx / dist) * overlap;
           u.y += (dy / dist) * overlap;
         } else {
-          u.y += u.team === 'A' ? halfH + CHAR_RADIUS : -(halfH + CHAR_RADIUS);
+          u.y += u.team === 'A' ? halfH + uRad : -(halfH + uRad);
         }
       }
     });
@@ -2078,18 +2109,16 @@ window.BattleEngine = (() => {
       const px = x1 + (x2 - x1) * f;
       const py = y1 + (y2 - y1) * f;
       for (let i = 0; i < activeObs.length; i++) {
-        if (pointNearObstacle(px, py, activeObs[i], 9)) {
-          return true;
-        }
+        if (pointNearObstacle(px, py, activeObs[i], 9)) return true;
       }
     }
     return false;
   }
 
-  // ==================== ITEMS UPDATE & PICKUP ====================
+  // ==================== ITEMS UPDATE & PICKUP (HERO TANK ONLY!) ====================
   function updateItems(dt) {
     const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
-    const localUnit = getMyControlledUnit();
+    const localHero = getMyHeroTank();
 
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
@@ -2099,13 +2128,11 @@ window.BattleEngine = (() => {
       }
       it.age += dt;
 
-      // ONLY manually controlled human units can pick up supply drops!
       let pickedBy = null;
       for (let k = 0; k < units.length; k++) {
         const u = units[k];
-        const isControlled = (u.id === controlledIdA) || (mode === 'MULTI_HOST' && u.id === controlledIdB);
-        if (!u.alive || u.team !== it.side || !isControlled) continue;
-        if (Math.hypot(u.x - it.x, u.y - it.y) < CHAR_RADIUS + ITEM_RADIUS) {
+        if (!u.alive || u.team !== it.side || u.role !== 'HERO_TANK') continue;
+        if (Math.hypot(u.x - it.x, u.y - it.y) < getUnitRadius(u) + ITEM_RADIUS) {
           pickedBy = u;
           break;
         }
@@ -2125,7 +2152,7 @@ window.BattleEngine = (() => {
         }
 
         if (window.BattleAudio.itemPickup) window.BattleAudio.itemPickup(isInv);
-        if (pickedBy === localUnit) {
+        if (pickedBy === localHero) {
           itemBannerText = isInv ? t('bannerGotInvincible') : t('bannerGotRapid');
           itemBannerTimer = 2.2;
         }
@@ -2134,7 +2161,7 @@ window.BattleEngine = (() => {
     }
   }
 
-  // ==================== WEAPON FIRING & DAMAGE SYSTEM ====================
+  // ==================== WEAPON FIRING & DAMAGE ====================
   function computeTurretAimAngle(u, targetX, targetY) {
     const worldAngle = Math.atan2(targetY - u.y, targetX - u.x);
     const forwardAngle = u.team === 'A' ? -Math.PI / 2 : Math.PI / 2;
@@ -2150,15 +2177,12 @@ window.BattleEngine = (() => {
     u.aimAngle = computeTurretAimAngle(u, targetX, targetY);
 
     if (spec.isArcing) {
-      // MLRS: Launch multi-rocket salvo straight onto the exact clicked enemy ground!
       launchMlrsSalvo(u, targetX, targetY);
       return;
     }
 
-    // First shot immediately
     spawnDirectProjectile(u, targetX, targetY);
 
-    // Queue sequential burst shot(s) for Light Recon (2 bullets) & Armored APC (2 shells)!
     for (let b = 1; b < spec.burstCount; b++) {
       u.pendingBursts.push({
         delay: spec.burstDelay * b,
@@ -2182,18 +2206,17 @@ window.BattleEngine = (() => {
     projectiles.push({
       id: nextProjId++,
       team: u.team,
-      kind: u.unitType, // 'light' | 'apc' | 'tank'
+      kind: u.isHeroTank ? 'hero_tank' : u.unitType, // 'light' | 'apc' | 'tank' | 'hero_tank'
       damage: spec.damage,
       radius: spec.projRadius,
-      x: u.x + ndx * 24,
-      y: u.y + ndy * 24,
+      x: u.x + ndx * 26,
+      y: u.y + ndy * 26,
       vx: ndx * spec.projSpeed,
       vy: ndy * spec.projSpeed,
       life: 2.8,
       whizzed: false
     });
 
-    // Muzzle blast smoke & fiery sparks!
     const sparkCount = u.unitType === 'tank' ? 12 : u.unitType === 'apc' ? 7 : 5;
     for (let i = 0; i < sparkCount; i++) {
       const spread = (Math.random() - 0.5) * 0.9;
@@ -2201,18 +2224,18 @@ window.BattleEngine = (() => {
       const sin = Math.sin(spread);
       const spd = 60 + Math.random() * 80;
       particles.push({
-        x: u.x + ndx * 22,
-        y: u.y + ndy * 22,
+        x: u.x + ndx * 24,
+        y: u.y + ndy * 24,
         vx: (ndx * cos - ndy * sin) * spd,
         vy: (ndx * sin + ndy * cos) * spd,
         g: 0,
-        r: (u.unitType === 'tank' ? 3.5 : 2.1) + Math.random() * 2.2,
-        color: i % 2 === 0 ? '#fef08a' : '#f97316',
+        r: (u.unitType === 'tank' ? 3.6 : 2.1) + Math.random() * 2.2,
+        color: u.isHeroTank ? (i % 2 === 0 ? '#ffffff' : '#38bdf8') : (i % 2 === 0 ? '#fef08a' : '#f97316'),
         life: 0.24
       });
     }
 
-    const isLocalPlayer = (u === getMyControlledUnit());
+    const isLocalPlayer = (u === getMyHeroTank());
     if (u.unitType === 'tank' && isLocalPlayer) {
       screenShake = Math.max(screenShake, 5.5);
     }
@@ -2223,7 +2246,6 @@ window.BattleEngine = (() => {
     const spec = WEAPON_SPECS.mlrs;
     const rockets = [];
     for (let i = 0; i < spec.salvoCount; i++) {
-      // Spread rocket impacts aesthetically inside the 1.5cm target circle!
       const ang = (Math.PI * 2 * i) / spec.salvoCount + (Math.random() - 0.5) * 0.4;
       const rad = i === 0 ? 6 : (16 + Math.random() * (spec.blastRadius * 0.62));
       rockets.push({
@@ -2241,7 +2263,6 @@ window.BattleEngine = (() => {
     const spec = WEAPON_SPECS.mlrs;
     u.fireAnim = 1;
 
-    // Clamp target neatly inside enemy territory
     const enemyTeam = u.team === 'A' ? 'B' : 'A';
     const eb = getTerritoryBounds(enemyTeam);
     const tx = Math.max(24, Math.min(W - 24, targetX));
@@ -2262,11 +2283,10 @@ window.BattleEngine = (() => {
       rockets: buildVisualRockets(u.x, u.y, tx, ty, totalDur)
     });
 
-    // Fiery MLRS backblast smoke
     spawnBurst(u.x, u.y, '#fb923c', 10);
     spawnBurst(u.x, u.y, '#94a3b8', 8);
 
-    const isLocalPlayer = (u === getMyControlledUnit());
+    const isLocalPlayer = (u === getMyMlrs());
     window.BattleAudio.fireWeapon('mlrs', isLocalPlayer);
   }
 
@@ -2276,7 +2296,6 @@ window.BattleEngine = (() => {
       const st = rocketStrikes[i];
       st.elapsed += dt;
 
-      // Spawn rocket smoke trails during flight
       st.rockets.forEach((rk) => {
         if (!rk.launched && st.elapsed >= rk.launchDelay) {
           rk.launched = true;
@@ -2302,14 +2321,13 @@ window.BattleEngine = (() => {
         }
       });
 
-      // Detonate entire 1.5cm circular zone on salvo impact!
       if (!st.exploded && st.elapsed >= st.duration) {
         st.exploded = true;
         spawnMlrsBlastEffect(st.targetX, st.targetY);
         screenShake = Math.max(screenShake, 11);
         window.BattleAudio.mlrsImpact(st.team === myTeam);
 
-        // Destroy ALL enemy units inside the 1.4cm circular blast radius (ignores ALL cover obstacles!)
+        // Destroy ALL enemy units inside 1.4cm radius (completely IGNORES cover obstacles!)
         let hudChanged = false;
         units.forEach((u) => {
           if (!u.alive || u.team === st.team) return;
@@ -2327,7 +2345,6 @@ window.BattleEngine = (() => {
         if (hudChanged) emitHud();
       }
 
-      // Keep brief blast shockwave ring visible for 0.45s after impact
       if (st.exploded && st.elapsed >= st.duration + 0.48) {
         rocketStrikes.splice(i, 1);
       }
@@ -2337,8 +2354,6 @@ window.BattleEngine = (() => {
   function spawnMlrsBlastEffect(x, y) {
     craters.push({ x, y, r: MLRS_BLAST_RADIUS * 0.72, life: 6.5, maxLife: 6.5 });
     if (craters.length > 12) craters.shift();
-
-    // Multi-point roaring explosions across the 1.5cm circle!
     for (let k = 0; k < 6; k++) {
       const a = (Math.PI * 2 * k) / 6;
       const rr = k === 0 ? 0 : MLRS_BLAST_RADIUS * 0.55;
@@ -2348,7 +2363,7 @@ window.BattleEngine = (() => {
 
   function applyDamageToUnit(u, dmg) {
     const myTeam = getMyTeam();
-    const localControlled = getMyControlledUnit();
+    const localHero = getMyHeroTank();
     u.hp = Math.max(0, u.hp - dmg);
 
     if (u.hp <= 0) {
@@ -2356,28 +2371,12 @@ window.BattleEngine = (() => {
       u.hasWeaponReady = false;
       u.isCharging = false;
       u.pendingBursts = [];
-      spawnExplosion(u.x, u.y, 1.15);
+      if (u === getMyMlrs()) mlrsArmedLocal = false;
+      spawnExplosion(u.x, u.y, u.isHeroTank ? 1.3 : 1.1);
       screenShake = Math.max(screenShake, 7);
-      window.BattleAudio.destroyVehicle(u.team !== myTeam, u === localControlled);
-
-      // If the user's controlled unit was destroyed, clear control and hint to pick another!
-      if (u.id === controlledIdA) {
-        controlledIdA = null;
-        if (mode !== 'MULTI_GUEST') {
-          const remaining = units.some((x) => x.team === 'A' && x.alive);
-          if (remaining) {
-            const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
-            switchBannerText = t('bannerSwitchHint');
-            switchBannerTimer = 2.6;
-          }
-        }
-      }
-      if (u.id === controlledIdB) {
-        controlledIdB = null;
-      }
+      window.BattleAudio.destroyVehicle(u.team !== myTeam, u === localHero);
       emitHud();
     } else {
-      // Survived armor hit -> metallic sparks & clang!
       spawnBurst(u.x, u.y, '#fde047', 10);
       spawnBurst(u.x, u.y, '#f97316', 6);
       window.BattleAudio.hitArmor(u.team !== myTeam);
@@ -2386,7 +2385,7 @@ window.BattleEngine = (() => {
 
   function updateProjectiles(dt) {
     const activeObs = getActiveObstacles();
-    const localUnit = getMyControlledUnit();
+    const localHero = getMyHeroTank();
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const pr = projectiles[i];
@@ -2394,9 +2393,11 @@ window.BattleEngine = (() => {
       pr.y += pr.vy * dt;
       pr.life -= dt;
 
-      // Smoke / distinct weapon wake particles
-      if (Math.random() < (pr.kind === 'tank' ? 0.92 : pr.kind === 'apc' ? 0.6 : 0.38)) {
-        const trailCol = pr.kind === 'tank'
+      const isTankShell = pr.kind === 'tank' || pr.kind === 'hero_tank';
+      if (Math.random() < (isTankShell ? 0.92 : pr.kind === 'apc' ? 0.6 : 0.38)) {
+        const trailCol = pr.kind === 'hero_tank'
+          ? (Math.random() < 0.55 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(254, 240, 138, 0.78)')
+          : pr.kind === 'tank'
           ? (Math.random() < 0.55 ? 'rgba(251, 146, 60, 0.85)' : 'rgba(100, 116, 139, 0.65)')
           : pr.kind === 'apc'
           ? 'rgba(56, 189, 248, 0.78)'
@@ -2407,9 +2408,9 @@ window.BattleEngine = (() => {
           vx: (Math.random() - 0.5) * 14,
           vy: (Math.random() - 0.5) * 14,
           g: 0,
-          r: pr.kind === 'tank' ? 3.8 : pr.kind === 'apc' ? 2.4 : 1.5,
+          r: isTankShell ? 3.8 : pr.kind === 'apc' ? 2.4 : 1.5,
           color: trailCol,
-          life: pr.kind === 'tank' ? 0.28 : 0.16
+          life: isTankShell ? 0.28 : 0.16
         });
       }
 
@@ -2418,7 +2419,7 @@ window.BattleEngine = (() => {
         continue;
       }
 
-      // 1. Check Active Cover Obstacles
+      // Direct projectiles (MG, APC, Tank) ARE blocked by cover obstacles! (Only MLRS ignores obstacles!)
       let hitObs = false;
       for (let j = 0; j < activeObs.length; j++) {
         if (pointNearObstacle(pr.x, pr.y, activeObs[j], pr.radius * 0.85)) {
@@ -2432,7 +2433,6 @@ window.BattleEngine = (() => {
       }
       if (hitObs) continue;
 
-      // 2. Check Opposing Vehicles
       for (let k = 0; k < units.length; k++) {
         const u = units[k];
         if (!u.alive || u.team === pr.team) continue;
@@ -2448,7 +2448,7 @@ window.BattleEngine = (() => {
           applyDamageToUnit(u, pr.damage);
           projectiles.splice(i, 1);
           break;
-        } else if (u === localUnit && !pr.whizzed && d < uRad + pr.radius + 26) {
+        } else if (u === localHero && !pr.whizzed && d < uRad + pr.radius + 26) {
           pr.whizzed = true;
           window.BattleAudio.nearMiss();
         }
@@ -2461,8 +2461,7 @@ window.BattleEngine = (() => {
       const a = Math.random() * Math.PI * 2;
       const spd = 40 + Math.random() * 140;
       particles.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd - 12,
         g: 120,
@@ -2522,12 +2521,10 @@ window.BattleEngine = (() => {
 
     ctx.save();
     if (screenShake > 0.3) {
-      const sx = (Math.random() - 0.5) * screenShake;
-      const sy = (Math.random() - 0.5) * screenShake;
-      ctx.translate(sx, sy);
+      ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
     }
 
-    // 1. Sleek World War Tactical Battlefield Ground (High-Contrast Warm Khaki-Olive Earth!)
+    // 1. Tactical World War Battlefield Terrain
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
     bgGrad.addColorStop(0, '#4d5340');
     bgGrad.addColorStop(0.49, '#5e644f');
@@ -2536,7 +2533,6 @@ window.BattleEngine = (() => {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle tactical terrain contour patches
     ctx.fillStyle = 'rgba(218, 206, 174, 0.08)';
     ctx.beginPath();
     ctx.ellipse(95, 130, 120, 52, -0.15, 0, Math.PI * 2);
@@ -2545,23 +2541,26 @@ window.BattleEngine = (() => {
     ctx.ellipse(435, 725, 118, 48, -0.12, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp faint tactical map coordinate grid
     ctx.strokeStyle = 'rgba(255, 250, 230, 0.055)';
     ctx.lineWidth = 1;
-    for (let gx = 60; gx < W; gx += 60) {
-      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-    }
-    for (let gy = 60; gy < H; gy += 60) {
-      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
-    }
+    for (let gx = 60; gx < W; gx += 60) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (let gy = 60; gy < H; gy += 60) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
 
-    // Subtle territory faction tint (Enemy Red top / Allied Blue bottom)
-    ctx.fillStyle = 'rgba(220, 38, 38, 0.07)';
-    ctx.fillRect(0, 0, W, MID_Y);
+    // Territory faction tint (glows warm orange-red when User MLRS is ARMED for target selection!)
+    if (mlrsArmedLocal) {
+      const p = 0.13 + Math.sin(Date.now() * 0.012) * 0.05;
+      ctx.fillStyle = `rgba(249, 115, 22, ${p})`;
+      ctx.fillRect(0, 0, W, MID_Y);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4, 4, W - 8, MID_Y - 8);
+    } else {
+      ctx.fillStyle = 'rgba(220, 38, 38, 0.07)';
+      ctx.fillRect(0, 0, W, MID_Y);
+    }
     ctx.fillStyle = 'rgba(37, 99, 235, 0.065)';
     ctx.fillRect(0, MID_Y, W, H - MID_Y);
 
-    // Final 30s Showdown pulsing border alert!
     if (obstaclesCleared && !matchEnded) {
       const pulse = 0.28 + Math.sin(Date.now() * 0.009) * 0.14;
       ctx.save();
@@ -2571,7 +2570,6 @@ window.BattleEngine = (() => {
       ctx.restore();
     }
 
-    // Scorched artillery craters
     craters.forEach((cr) => {
       const sy = worldToScreenY(cr.y);
       const a = Math.min(1, cr.life / 2) * 0.42;
@@ -2587,7 +2585,6 @@ window.BattleEngine = (() => {
       ctx.restore();
     });
 
-    // Tire & tank track impressions
     tracks.forEach((tr) => {
       const sy = worldToScreenY(tr.y);
       ctx.fillStyle = `rgba(24, 28, 20, ${Math.min(0.28, tr.life * 0.16)})`;
@@ -2595,7 +2592,7 @@ window.BattleEngine = (() => {
       ctx.fillRect(tr.x + tr.w * 0.5 - 5, sy - 2, 5, 4);
     });
 
-    // Frontline Midline Divider (War trench / ceasefire line)
+    // Midline divider
     ctx.save();
     ctx.strokeStyle = obstaclesCleared ? 'rgba(248, 113, 113, 0.72)' : 'rgba(232, 195, 102, 0.55)';
     ctx.lineWidth = 3;
@@ -2617,21 +2614,20 @@ window.BattleEngine = (() => {
     });
 
     const t = window.BattleI18N ? window.BattleI18N.t : (k) => k;
-    const myControlled = getMyControlledUnit();
     ctx.font = '700 10.5px "Noto Sans KR", sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(254, 202, 202, 0.75)';
-    ctx.fillText(obstaclesCleared ? t('canvasEnemyShowdown') : t('canvasEnemyZone'), W - 16, MID_Y - 9);
-    ctx.fillStyle = myControlled ? 'rgba(219, 234, 254, 0.78)' : 'rgba(254, 240, 138, 0.95)';
-    ctx.fillText(myControlled ? t('canvasMyZone') : t('canvasMyZonePickHint'), W - 16, MID_Y + 18);
+    ctx.fillStyle = mlrsArmedLocal ? '#fde047' : 'rgba(254, 202, 202, 0.78)';
+    ctx.fillText(
+      mlrsArmedLocal ? t('canvasEnemyMlrsTarget') : (obstaclesCleared ? t('canvasEnemyShowdown') : t('canvasEnemyZone')),
+      W - 16,
+      MID_Y - 9
+    );
+    ctx.fillStyle = 'rgba(219, 234, 254, 0.82)';
+    ctx.fillText(t('canvasMyZone'), W - 16, MID_Y + 18);
     ctx.restore();
 
-    // MLRS Target Reticle Zones on Ground (1.5cm radius circular blast zone!)
-    rocketStrikes.forEach((st) => {
-      drawMlrsTargetZone(ctx, st);
-    });
+    rocketStrikes.forEach((st) => drawMlrsTargetZone(ctx, st));
 
-    // Move & Select ripples
     if (moveIndicator) {
       const p = 1 - moveIndicator.life / 0.45;
       ctx.save();
@@ -2645,15 +2641,15 @@ window.BattleEngine = (() => {
     if (selectIndicator) {
       const p = 1 - selectIndicator.life / 0.55;
       ctx.save();
-      ctx.strokeStyle = `rgba(253, 224, 71, ${(1 - p) * 0.95})`;
-      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = `rgba(249, 115, 22, ${(1 - p) * 0.95})`;
+      ctx.lineWidth = 3.4;
       ctx.beginPath();
-      ctx.arc(selectIndicator.x, selectIndicator.y, 16 + p * 26, 0, Math.PI * 2);
+      ctx.arc(selectIndicator.x, selectIndicator.y, 18 + p * 28, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 2. Depth-sorted Obstacles, Supply Drops & War Vehicles
+    // 2. Depth-sorted Obstacles, Items, and Vehicles
     const drawList = [];
 
     if (obstacleFadeAlpha > 0.01) {
@@ -2675,17 +2671,14 @@ window.BattleEngine = (() => {
     });
 
     const myTeam = getMyTeam();
-    const myCamo = isGuestView() ? guestCamo : hostCamo;
-    const controlledId = isGuestView() ? controlledIdB : controlledIdA;
 
     units.forEach((u) => {
       if (!u.alive && u.deadAlpha <= 0.01) return;
       const sy = worldToScreenY(u.y);
       const isMySide = u.team === myTeam;
-      const isControlled = (u.id === controlledId);
+      const isUserSpecial = isMySide && u.role === 'USER_MLRS';
+      const isArmed = isUserSpecial && mlrsArmedLocal && u.hasWeaponReady;
       const facingDown = !isMySide;
-      const baseScale = window.BattleVehicles.getUnitScale(u.unitType);
-      const unitScale = isControlled ? baseScale * 1.05 : baseScale;
       const uRad = getUnitRadius(u);
 
       drawList.push({
@@ -2694,8 +2687,11 @@ window.BattleEngine = (() => {
           window.BattleVehicles.drawVehicle(ctx, u.x, sy, {
             unitType: u.unitType,
             team: isMySide ? 'mine' : 'enemy',
-            camo: myCamo,
-            scale: unitScale,
+            isHeroTank: u.isHeroTank && isMySide,
+            heroStyle: u.heroStyle,
+            stageNum,
+            isUserSpecial,
+            isArmed,
             walkPhase: u.walkPhase,
             lean: u.lean,
             facingDown,
@@ -2703,39 +2699,21 @@ window.BattleEngine = (() => {
             throwAnim: u.fireAnim,
             hasWeaponReady: u.hasWeaponReady || u.rapidFireTimer > 0,
             rapidFire: u.rapidFireTimer > 0,
-            isControlled,
             hp: u.hp,
             maxHp: u.maxHp,
             deadAlpha: u.deadAlpha
           });
 
-          // If NO unit is currently controlled by the player, show subtle click-me pulse ring on allied units!
-          if (isMySide && u.alive && !controlledId && startCountdown <= 0) {
-            const p = 0.45 + Math.sin(Date.now() * 0.008 + u.x) * 0.35;
-            ctx.save();
-            ctx.strokeStyle = `rgba(253, 224, 71, ${p})`;
-            ctx.lineWidth = 2;
-            ctx.setLineDash([5, 5]);
-            ctx.beginPath();
-            ctx.arc(u.x, sy, uRad + 8, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.restore();
-          }
-
           if (u.alive) {
-            if (u.invincibleTimer > 0) {
-              drawInvincibleAura(ctx, u.x, sy, u.invincibleTimer);
-            }
-            if (u.rapidFireTimer > 0) {
-              drawRapidFireAura(ctx, u.x, sy, u.rapidFireTimer, u.invincibleTimer > 0);
-            }
+            if (u.invincibleTimer > 0) drawInvincibleAura(ctx, u.x, sy, u.invincibleTimer);
+            if (u.rapidFireTimer > 0) drawRapidFireAura(ctx, u.x, sy, u.rapidFireTimer, u.invincibleTimer > 0);
           }
 
-          // Weapon Charging / Resupply Progress Ring + Remaining Seconds!
           if (u.alive && u.charge > 0.02 && !u.hasWeaponReady && u.rapidFireTimer <= 0) {
             const spec = WEAPON_SPECS[u.unitType];
             const remSec = Math.max(0, spec.chargeTime * (1 - u.charge));
-            drawChargeRing(ctx, u.x, sy, u.charge, isControlled, remSec, uRad);
+            const highlight = (isMySide && (u.isHeroTank || isUserSpecial));
+            drawChargeRing(ctx, u.x, sy, u.charge, highlight, remSec, uRad, isUserSpecial && u.x > 400);
           }
         }
       });
@@ -2744,17 +2722,9 @@ window.BattleEngine = (() => {
     drawList.sort((a, b) => a.sortY - b.sortY);
     drawList.forEach((item) => item.draw());
 
-    // 3. Direct-Fire War Projectiles (MG Bullets, Autocannon Shells, Tank Cannon Shells)
-    projectiles.forEach((pr) => {
-      drawDirectProjectile(ctx, pr, myTeam);
-    });
+    projectiles.forEach((pr) => drawDirectProjectile(ctx, pr, myTeam));
+    rocketStrikes.forEach((st) => drawArcingRockets(ctx, st));
 
-    // 4. Arcing MLRS Rockets in Mid-Air!
-    rocketStrikes.forEach((st) => {
-      drawArcingRockets(ctx, st);
-    });
-
-    // 5. Explosions & Particles
     particles.forEach((p) => {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2.2));
@@ -2765,7 +2735,6 @@ window.BattleEngine = (() => {
       ctx.restore();
     });
 
-    // 6. Subtle Battlefield Floating Embers
     ctx.save();
     ambientEmbers.forEach((f) => {
       ctx.fillStyle = f.warm ? 'rgba(251, 146, 60, 0.38)' : 'rgba(226, 232, 240, 0.22)';
@@ -2789,7 +2758,6 @@ window.BattleEngine = (() => {
     ctx.rotate(angle);
 
     if (pr.kind === 'light') {
-      // 1. LIGHT RECON MACHINE GUN BULLET: Needle-sharp golden-brass tracer streak!
       const grad = ctx.createLinearGradient(-18, 0, 7, 0);
       grad.addColorStop(0, 'rgba(254, 240, 138, 0)');
       grad.addColorStop(0.65, '#facc15');
@@ -2797,30 +2765,18 @@ window.BattleEngine = (() => {
       ctx.strokeStyle = grad;
       ctx.lineWidth = 2.8;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-18, 0);
-      ctx.lineTo(5, 0);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(5, 0); ctx.stroke();
 
-      // Pointed brass copper rifle bullet head
       ctx.fillStyle = '#fde047';
       ctx.strokeStyle = '#92400e';
       ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.moveTo(8, 0);
-      ctx.lineTo(1, -2.3);
-      ctx.lineTo(-4, -2.1);
-      ctx.lineTo(-4, 2.1);
-      ctx.lineTo(1, 2.3);
+      ctx.moveTo(8, 0); ctx.lineTo(1, -2.3); ctx.lineTo(-4, -2.1); ctx.lineTo(-4, 2.1); ctx.lineTo(1, 2.3);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
     } else if (pr.kind === 'apc') {
-      // 2. ARMORED APC AUTOCANNON SHELL: Distinct electric-cyan / neon-sky finned armor-piercing bolt!
       const boltCol = isMine ? '#38bdf8' : '#f43f5e';
       const coreCol = isMine ? '#e0f2fe' : '#ffe4e6';
-
-      // Glowing outer energy wake
       const grad = ctx.createLinearGradient(-22, 0, 10, 0);
       grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
       grad.addColorStop(0.55, boltCol);
@@ -2828,97 +2784,58 @@ window.BattleEngine = (() => {
       ctx.strokeStyle = grad;
       ctx.lineWidth = 6.2;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-22, 0);
-      ctx.lineTo(8, 0);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(8, 0); ctx.stroke();
 
-      // Trailing sonic air-ring
       ctx.strokeStyle = coreCol;
       ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(-9, 0, 2.2, 5.2, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(-9, 0, 2.2, 5.2, 0, 0, Math.PI * 2); ctx.stroke();
 
-      // Metallic finned armor-piercing autocannon dart
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
-      ctx.moveTo(-8, -4.2);
-      ctx.lineTo(-2, -2.4);
-      ctx.lineTo(-2, 2.4);
-      ctx.lineTo(-8, 4.2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(-8, -4.2); ctx.lineTo(-2, -2.4); ctx.lineTo(-2, 2.4); ctx.lineTo(-8, 4.2);
+      ctx.closePath(); ctx.fill();
 
       ctx.fillStyle = coreCol;
       ctx.strokeStyle = boltCol;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(11, 0);
-      ctx.lineTo(3, -3.8);
-      ctx.lineTo(-6, -3.2);
-      ctx.lineTo(-6, 3.2);
-      ctx.lineTo(3, 3.8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.moveTo(11, 0); ctx.lineTo(3, -3.8); ctx.lineTo(-6, -3.2); ctx.lineTo(-6, 3.2); ctx.lineTo(3, 3.8);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
     } else {
-      // 3. MAIN BATTLE TANK CANNON SHELL: Massive fiery heavy artillery shell + fireball & shockwave!
-      // Roaring fiery plasma wake
+      // Tank Cannon Shell (Hero Tank gets radiant gold-sapphire plasma glow; Enemy Tank gets blazing crimson-fire!)
+      const isHeroShell = pr.kind === 'hero_tank';
       const grad = ctx.createLinearGradient(-34, 0, 12, 0);
-      grad.addColorStop(0, 'rgba(239, 68, 68, 0)');
-      grad.addColorStop(0.35, 'rgba(239, 68, 68, 0.72)');
-      grad.addColorStop(0.75, '#f97316');
-      grad.addColorStop(1, '#fef08a');
+      grad.addColorStop(0, isHeroShell ? 'rgba(56, 189, 248, 0)' : 'rgba(239, 68, 68, 0)');
+      grad.addColorStop(0.45, isHeroShell ? 'rgba(56, 189, 248, 0.85)' : 'rgba(239, 68, 68, 0.78)');
+      grad.addColorStop(0.8, isHeroShell ? '#fde047' : '#f97316');
+      grad.addColorStop(1, '#ffffff');
       ctx.strokeStyle = grad;
-      ctx.lineWidth = 12;
+      ctx.lineWidth = 12.5;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-34, 0);
-      ctx.lineTo(9, 0);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-34, 0); ctx.lineTo(9, 0); ctx.stroke();
 
-      // Glowing nose fireball aura
-      const aura = ctx.createRadialGradient(5, 0, 2, 5, 0, 14);
-      aura.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-      aura.addColorStop(0.45, 'rgba(251, 146, 60, 0.65)');
-      aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      const aura = ctx.createRadialGradient(5, 0, 2, 5, 0, 15);
+      aura.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+      aura.addColorStop(0.45, isHeroShell ? 'rgba(56, 189, 248, 0.65)' : 'rgba(251, 146, 60, 0.65)');
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(5, 0, 14, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(5, 0, 15, 0, Math.PI * 2); ctx.fill();
 
-      // Sonic shock-cone arc around heavy cannon shell
-      ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(4, 0, 10.5, -0.95, 0.95);
-      ctx.stroke();
+      ctx.strokeStyle = isHeroShell ? '#fef08a' : 'rgba(254, 240, 138, 0.85)';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.arc(4, 0, 11, -0.95, 0.95); ctx.stroke();
 
-      // Massive dark-steel & gold-banded artillery warhead
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = isHeroShell ? '#1e3a8a' : '#1e293b';
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.lineTo(5, -6.2);
-      ctx.lineTo(-9, -5.6);
-      ctx.lineTo(-9, 5.6);
-      ctx.lineTo(5, 6.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.moveTo(14.5, 0); ctx.lineTo(5, -6.4); ctx.lineTo(-9, -5.8); ctx.lineTo(-9, 5.8); ctx.lineTo(5, 6.4);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
 
-      // Bright brass copper driving band + hot white nose tip
       ctx.fillStyle = '#facc15';
       ctx.fillRect(-5, -5.2, 4, 10.4);
       ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.lineTo(7, -3.6);
-      ctx.lineTo(7, 3.6);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(14.5, 0); ctx.lineTo(7, -3.6); ctx.lineTo(7, 3.6); ctx.closePath(); ctx.fill();
     }
 
     ctx.restore();
@@ -2931,30 +2848,20 @@ window.BattleEngine = (() => {
 
     ctx.save();
     if (!st.exploded) {
-      // Glowing 1.5cm radius circular targeting strike zone!
       const pulse = 0.72 + Math.sin(Date.now() * 0.018) * 0.28;
       ctx.fillStyle = `rgba(239, 68, 68, ${0.14 + prog * 0.16})`;
-      ctx.beginPath();
-      ctx.arc(st.targetX, sy, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(st.targetX, sy, r, 0, Math.PI * 2); ctx.fill();
 
-      // Outer warning circle (exact 1.5cm kill zone boundary!)
       ctx.strokeStyle = `rgba(252, 165, 165, ${pulse})`;
       ctx.lineWidth = 2.6;
       ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.arc(st.targetX, sy, r, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(st.targetX, sy, r, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
 
-      // Shrinking impact countdown ring
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(st.targetX, sy, Math.max(4, r * (1 - prog)), 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(st.targetX, sy, Math.max(4, r * (1 - prog)), 0, Math.PI * 2); ctx.stroke();
 
-      // Center tactical crosshair
       ctx.strokeStyle = '#ef4444';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
@@ -2962,7 +2869,6 @@ window.BattleEngine = (() => {
       ctx.moveTo(st.targetX, sy - 14); ctx.lineTo(st.targetX, sy + 14);
       ctx.stroke();
     } else {
-      // Dramatic expanding shockwave ring covering the exact 1.5cm blast radius!
       const postT = Math.min(1, (st.elapsed - st.duration) / 0.45);
       const fade = 1 - postT;
       const g = ctx.createRadialGradient(st.targetX, sy, r * 0.15, st.targetX, sy, r);
@@ -2970,15 +2876,11 @@ window.BattleEngine = (() => {
       g.addColorStop(0.65, `rgba(249, 115, 22, ${fade * 0.55})`);
       g.addColorStop(1, `rgba(220, 38, 38, ${fade * 0.15})`);
       ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(st.targetX, sy, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(st.targetX, sy, r, 0, Math.PI * 2); ctx.fill();
 
       ctx.strokeStyle = `rgba(254, 240, 138, ${fade})`;
       ctx.lineWidth = 4 * fade + 1;
-      ctx.beginPath();
-      ctx.arc(st.targetX, sy, r * (0.65 + postT * 0.4), 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(st.targetX, sy, r * (0.65 + postT * 0.4), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
   }
@@ -2994,7 +2896,6 @@ window.BattleEngine = (() => {
       const rx = st.originX + (rk.endX - st.originX) * localT;
       const ry = origSy + (endSy - origSy) * localT - arcLift;
 
-      // Tangent angle along arc
       const nextT = Math.min(1, localT + 0.04);
       const nLift = Math.sin(nextT * Math.PI) * 95;
       const nx = st.originX + (rk.endX - st.originX) * nextT;
@@ -3004,39 +2905,13 @@ window.BattleEngine = (() => {
       ctx.save();
       ctx.translate(rx, ry);
       ctx.rotate(angle);
-      // 4. MLRS MULTI-ROCKET MISSILE: Sleek white-and-crimson finned missile with roaring thruster jet!
-      // Fiery dual-layer rocket thruster flame
       ctx.fillStyle = '#f97316';
-      ctx.beginPath();
-      ctx.moveTo(-9, -3.8);
-      ctx.lineTo(-24, 0);
-      ctx.lineTo(-9, 3.8);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-9, -3.8); ctx.lineTo(-24, 0); ctx.lineTo(-9, 3.8); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.moveTo(-9, -2);
-      ctx.lineTo(-17, 0);
-      ctx.lineTo(-9, 2);
-      ctx.closePath();
-      ctx.fill();
-
-      // Swept-back missile stabilizer tail fins
+      ctx.beginPath(); ctx.moveTo(-9, -2); ctx.lineTo(-17, 0); ctx.lineTo(-9, 2); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#334155';
-      ctx.beginPath();
-      ctx.moveTo(-9, -2.6);
-      ctx.lineTo(-12.5, -6.2);
-      ctx.lineTo(-5, -2.6);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(-9, 2.6);
-      ctx.lineTo(-12.5, 6.2);
-      ctx.lineTo(-5, 2.6);
-      ctx.closePath();
-      ctx.fill();
-
-      // Crisp white rocket fuselage with dark band
+      ctx.beginPath(); ctx.moveTo(-9, -2.6); ctx.lineTo(-12.5, -6.2); ctx.lineTo(-5, -2.6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-9, 2.6); ctx.lineTo(-12.5, 6.2); ctx.lineTo(-5, 2.6); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#f8fafc';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1;
@@ -3044,15 +2919,8 @@ window.BattleEngine = (() => {
       ctx.strokeRect(-9, -2.8, 16, 5.6);
       ctx.fillStyle = '#facc15';
       ctx.fillRect(-2, -2.5, 3, 5);
-
-      // Bright crimson pointed missile warhead nosecone
       ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.moveTo(7, -3);
-      ctx.lineTo(15, 0);
-      ctx.lineTo(7, 3);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(7, -3); ctx.lineTo(15, 0); ctx.lineTo(7, 3); ctx.closePath(); ctx.fill();
       ctx.restore();
     });
   }
@@ -3066,11 +2934,8 @@ window.BattleEngine = (() => {
     ctx.save();
     const shadowScale = Math.max(0.35, 1 - it.fallOffset / 150);
     ctx.fillStyle = isInv ? 'rgba(234, 179, 8, 0.32)' : 'rgba(56, 189, 248, 0.32)';
-    ctx.beginPath();
-    ctx.ellipse(it.x, sy + 16, 18 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(it.x, sy + 16, 18 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
 
-    // Military cargo parachute while dropping
     if (it.fallOffset > 4) {
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.7)';
       ctx.lineWidth = 1.4;
@@ -3081,11 +2946,7 @@ window.BattleEngine = (() => {
       ctx.fillStyle = isInv ? '#eab308' : '#38bdf8';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(it.x, drawY - 22, 15, Math.PI, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(it.x, drawY - 22, 15, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
 
     const pulse = 0.88 + Math.sin(now * 0.009) * 0.14;
@@ -3093,28 +2954,18 @@ window.BattleEngine = (() => {
     halo.addColorStop(0, isInv ? 'rgba(253, 224, 71, 0.72)' : 'rgba(56, 189, 248, 0.75)');
     halo.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(it.x, drawY, 27 * pulse, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(it.x, drawY, 27 * pulse, 0, Math.PI * 2); ctx.fill();
 
-    // Armored supply box orb
     const orbGrad = ctx.createRadialGradient(it.x - 5, drawY - 5, 2, it.x, drawY, ITEM_RADIUS);
     if (isInv) {
-      orbGrad.addColorStop(0, '#fef9c3');
-      orbGrad.addColorStop(0.55, '#eab308');
-      orbGrad.addColorStop(1, '#b45309');
+      orbGrad.addColorStop(0, '#fef9c3'); orbGrad.addColorStop(0.55, '#eab308'); orbGrad.addColorStop(1, '#b45309');
     } else {
-      orbGrad.addColorStop(0, '#e0f2fe');
-      orbGrad.addColorStop(0.55, '#0ea5e9');
-      orbGrad.addColorStop(1, '#1d4ed8');
+      orbGrad.addColorStop(0, '#e0f2fe'); orbGrad.addColorStop(0.55, '#0ea5e9'); orbGrad.addColorStop(1, '#1d4ed8');
     }
     ctx.fillStyle = orbGrad;
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(it.x, drawY, ITEM_RADIUS, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(it.x, drawY, ITEM_RADIUS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
     ctx.font = '18px sans-serif';
     ctx.textAlign = 'center';
@@ -3126,9 +2977,7 @@ window.BattleEngine = (() => {
     ctx.font = '800 9.5px "Noto Sans KR", sans-serif';
     const tw = ctx.measureText(lbl).width + 10;
     ctx.fillStyle = isInv ? 'rgba(146, 64, 14, 0.92)' : 'rgba(29, 78, 216, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(it.x - tw / 2, drawY + 20, tw, 14, 7);
-    ctx.fill();
+    ctx.beginPath(); ctx.roundRect(it.x - tw / 2, drawY + 20, tw, 14, 7); ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.fillText(lbl, it.x, drawY + 27.5);
     ctx.restore();
@@ -3139,27 +2988,22 @@ window.BattleEngine = (() => {
     const blink = timeRem < 1.5 && Math.floor(now / 120) % 2 === 0 ? 0.45 : 1;
     ctx.save();
     ctx.globalAlpha = blink;
-    const grad = ctx.createRadialGradient(x, y, 14, x, y, 38);
+    const grad = ctx.createRadialGradient(x, y, 16, x, y, 42);
     grad.addColorStop(0, 'rgba(254, 240, 138, 0.08)');
     grad.addColorStop(0.78, 'rgba(250, 204, 21, 0.28)');
     grad.addColorStop(1, 'rgba(234, 179, 8, 0.65)');
     ctx.fillStyle = grad;
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.arc(x, y, 36, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 40, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
     ctx.fillStyle = 'rgba(146, 64, 14, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(x - 20, y - 52, 40, 14, 7);
-    ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - 20, y - 56, 40, 14, 7); ctx.fill();
     ctx.fillStyle = '#fef9c3';
     ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`⭐ ${Math.ceil(timeRem)}s`, x, y - 45);
+    ctx.fillText(`⭐ ${Math.ceil(timeRem)}s`, x, y - 49);
     ctx.restore();
   }
 
@@ -3173,19 +3017,15 @@ window.BattleEngine = (() => {
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 2.8;
     ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    ctx.arc(0, 0, 32, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
 
     ctx.save();
     ctx.globalAlpha = blink;
-    const badgeY = stackAboveInv ? y - 68 : y - 52;
+    const badgeY = stackAboveInv ? y - 72 : y - 56;
     ctx.fillStyle = 'rgba(29, 78, 216, 0.92)';
-    ctx.beginPath();
-    ctx.roundRect(x - 20, badgeY, 40, 14, 7);
-    ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x - 20, badgeY, 40, 14, 7); ctx.fill();
     ctx.fillStyle = '#e0f2fe';
     ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
     ctx.textAlign = 'center';
@@ -3194,7 +3034,7 @@ window.BattleEngine = (() => {
     ctx.restore();
   }
 
-  function drawChargeRing(ctx, x, y, progress, highlight, remSec, uRad = 20) {
+  function drawChargeRing(ctx, x, y, progress, highlight, remSec, uRad = 22, labelLeft = false) {
     ctx.save();
     const r = uRad + 11;
     ctx.beginPath();
@@ -3214,17 +3054,18 @@ window.BattleEngine = (() => {
       const txt = `${remSec.toFixed(1)}s`;
       ctx.font = '900 9.5px "Noto Sans KR", sans-serif';
       const tw = ctx.measureText(txt).width + 9;
+      const bx = labelLeft ? (x - uRad - 8 - tw) : (x + uRad + 7);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(x + uRad + 6, y - 8, tw, 15, 6);
+      ctx.roundRect(bx, y - 8, tw, 15, 6);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#fef08a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(txt, x + uRad + 6 + tw / 2, y - 0.5);
+      ctx.fillText(txt, bx + tw / 2, y - 0.5);
     }
     ctx.restore();
   }

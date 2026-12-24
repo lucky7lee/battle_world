@@ -24,11 +24,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnStageSelect = $('btn-stage-select');
   const btnStageSelectText = $('btn-stage-select-text');
   const singleStartDesc = $('single-start-desc');
-  const btnCamoCobalt = $('btn-camo-cobalt');
-  const btnCamoOlive = $('btn-camo-olive');
+  const btnHeroVanguard = $('btn-hero-vanguard');
+  const btnHeroTitan = $('btn-hero-titan');
   const heroPreviewCanvas = $('hero-preview-canvas');
-  const camoCobaltCanvas = $('camo-cobalt-canvas');
-  const camoOliveCanvas = $('camo-olive-canvas');
+  const heroVanguardCanvas = $('hero-vanguard-canvas');
+  const heroTitanCanvas = $('hero-titan-canvas');
   const btnMenuSingle = $('btn-menu-single');
   const btnMenuMulti = $('btn-menu-multi');
   const btnMenuGuide = $('btn-menu-guide');
@@ -262,16 +262,16 @@ document.addEventListener('DOMContentLoaded', () => {
     hudPlayerName.textContent = profile.nickname || '-';
     hudRecordText.textContent = recText;
 
-    const isOlive = profile.camo === 'olive';
-    btnCamoCobalt.classList.toggle('active', !isOlive);
-    btnCamoCobalt.setAttribute('aria-pressed', String(!isOlive));
-    btnCamoOlive.classList.toggle('active', isOlive);
-    btnCamoOlive.setAttribute('aria-pressed', String(isOlive));
+    const isTitan = profile.heroStyle === 'titan';
+    btnHeroVanguard.classList.toggle('active', !isTitan);
+    btnHeroVanguard.setAttribute('aria-pressed', String(!isTitan));
+    btnHeroTitan.classList.toggle('active', isTitan);
+    btnHeroTitan.setAttribute('aria-pressed', String(isTitan));
   }
 
-  function renderCamoMiniPreviews() {
-    window.BattleVehicles.renderPortraitCanvas(camoCobaltCanvas, 'tank', 'cobalt', true, 0.84);
-    window.BattleVehicles.renderPortraitCanvas(camoOliveCanvas, 'tank', 'olive', true, 0.84);
+  function renderHeroTankMiniPreviews() {
+    window.BattleVehicles.renderHeroPortraitCanvas(heroVanguardCanvas, 'vanguard', 0.66);
+    window.BattleVehicles.renderHeroPortraitCanvas(heroTitanCanvas, 'titan', 0.66);
   }
 
   // ==================== STAGE SELECTOR MODAL (1~120) ====================
@@ -347,29 +347,32 @@ document.addEventListener('DOMContentLoaded', () => {
         window.BattleVehicles.drawObstacle(ctx, { x: 0, y: 0, w: 68, h: 36, type: 'sandbag_wall' });
         ctx.restore();
 
-        // Allied Tank & Light Recon on left (ZERO humans!)
+        // User's Selected Hero Tank on left (reflects Vanguard or Titan live!)
         ctx.save();
-        ctx.translate(46, 56);
+        ctx.translate(48, 56);
         ctx.rotate(Math.PI / 2);
         window.BattleVehicles.drawVehicle(ctx, 0, 0, {
           unitType: 'tank',
-          team: 'mine',
-          camo: profile.camo,
-          scale: 0.78,
-          walkPhase: tSec * 1.4,
+          team: null,
+          isHeroTank: true,
+          heroStyle: profile.heroStyle,
+          scale: 0.82,
+          walkPhase: tSec * 1.6,
           aimAngle: Math.sin(tSec) * 0.12
         });
         ctx.restore();
 
-        // Enemy MLRS on right (ZERO humans!)
+        // Selected Stage's Level-Colored Enemy Tank on right (updates live per stage!)
         ctx.save();
-        ctx.translate(194, 56);
+        ctx.translate(192, 56);
         ctx.rotate(-Math.PI / 2);
         window.BattleVehicles.drawVehicle(ctx, 0, 0, {
-          unitType: 'mlrs',
+          unitType: 'tank',
           team: 'enemy',
+          isHeroTank: false,
+          stageNum: selectedStage,
           scale: 0.78,
-          walkPhase: tSec * 1.4 + 1.5,
+          walkPhase: tSec * 1.6 + 1.5,
           aimAngle: -Math.sin(tSec) * 0.12
         });
         ctx.restore();
@@ -658,7 +661,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.BattleEngine.startMatch({
       mode: 'SINGLE',
       stage: currentSingleStage,
-      hostCamo: profile.camo,
+      hostHeroStyle: profile.heroStyle,
       starterBoost: chosenBoost
     });
   }
@@ -829,7 +832,7 @@ document.addEventListener('DOMContentLoaded', () => {
       waitRoomTitle.textContent = title;
       waitHostBadge.innerHTML = window.BattleStorage.getRankBadgeSvg(host.highestStage, host.cleared120);
       waitHostName.textContent = host.nick;
-      window.BattleVehicles.renderPortraitCanvas(waitHostCanvas, 'tank', host.camo, true, 1.0);
+      window.BattleVehicles.renderHeroPortraitCanvas(waitHostCanvas, host.heroStyle || 'vanguard', 0.80);
 
       if (guest) {
         this.setWaitingGuestJoined(guest);
@@ -848,7 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
       waitGuestName.textContent = guest.nick;
       waitGuestName.classList.remove('waiting-text');
       waitGuestSub.textContent = t('teamDesc');
-      window.BattleVehicles.renderPortraitCanvas(waitGuestCanvas, 'tank', guest.camo, false, 1.0);
+      window.BattleVehicles.renderHeroPortraitCanvas(waitGuestCanvas, guest.heroStyle || 'titan', 0.80);
     },
     resetWaitingGuestSlot() {
       waitGuestSlot.classList.remove('ready');
@@ -963,11 +966,11 @@ document.addEventListener('DOMContentLoaded', () => {
     showScreen('main');
   });
 
-  [btnCamoCobalt, btnCamoOlive].forEach((btn) => {
+  [btnHeroVanguard, btnHeroTitan].forEach((btn) => {
     btn.addEventListener('click', () => {
       window.BattleAudio.init();
       window.BattleAudio.click();
-      profile.camo = btn.dataset.camo;
+      profile.heroStyle = btn.dataset.hero;
       window.BattleStorage.saveProfile(profile);
       refreshProfileUI();
     });
@@ -1122,7 +1125,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 450);
   }
 
-  renderCamoMiniPreviews();
+  renderHeroTankMiniPreviews();
   startHeroShowcaseAnimation();
   startBackgroundEmbers();
   showScreen('main');

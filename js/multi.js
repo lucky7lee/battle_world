@@ -34,7 +34,7 @@ window.BattleMulti = (() => {
     nick: '',
     highestStage: 1,
     cleared120: false,
-    camo: 'olive'
+    heroStyle: 'titan'
   };
 
   let roomAnnounceTimer = null;
@@ -253,7 +253,7 @@ window.BattleMulti = (() => {
     isHost = true;
     roomId = 'bwrm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     phase = 'WAITING';
-    oppInfo = { nick: '', highestStage: 1, cleared120: false, camo: 'olive' };
+    oppInfo = { nick: '', highestStage: 1, cleared120: false, heroStyle: 'titan' };
 
     subscribeRoom(roomId);
     ui.openWaitingRoom({
@@ -263,7 +263,7 @@ window.BattleMulti = (() => {
         nick: profile.nickname,
         highestStage: profile.highestStage,
         cleared120: profile.cleared120,
-        camo: profile.camo
+        heroStyle: profile.heroStyle
       },
       guest: null,
       statusMsg: t('waitOtherPlayer'),
@@ -280,7 +280,7 @@ window.BattleMulti = (() => {
         hostNick: profile.nickname,
         hostStage: profile.highestStage,
         hostCleared120: profile.cleared120,
-        hostCamo: profile.camo
+        hostHeroStyle: profile.heroStyle
       }, TOPIC_LOBBY);
     };
 
@@ -298,7 +298,7 @@ window.BattleMulti = (() => {
       nick: room.hostNick,
       highestStage: room.hostStage || 1,
       cleared120: Boolean(room.hostCleared120),
-      camo: room.hostCamo || 'cobalt'
+      heroStyle: room.hostHeroStyle || 'vanguard'
     };
 
     subscribeRoom(roomId);
@@ -309,13 +309,13 @@ window.BattleMulti = (() => {
         nick: room.hostNick,
         highestStage: room.hostStage || 1,
         cleared120: Boolean(room.hostCleared120),
-        camo: room.hostCamo || 'cobalt'
+        heroStyle: room.hostHeroStyle || 'vanguard'
       },
       guest: {
         nick: profile.nickname,
         highestStage: profile.highestStage,
         cleared120: profile.cleared120,
-        camo: profile.camo
+        heroStyle: profile.heroStyle
       },
       statusMsg: t('waitGuestJoined'),
       showStartBtn: false,
@@ -330,7 +330,7 @@ window.BattleMulti = (() => {
           guestNick: profile.nickname,
           guestStage: profile.highestStage,
           guestCleared120: profile.cleared120,
-          guestCamo: profile.camo
+          guestHeroStyle: profile.heroStyle
         });
       }
     }, 320);
@@ -393,8 +393,8 @@ window.BattleMulti = (() => {
     const { obstacles } = window.BattleEngine.startMatch({
       mode: 'MULTI_HOST',
       stage: 13,
-      hostCamo: profile.camo,
-      guestCamo: oppInfo.camo
+      hostHeroStyle: profile.heroStyle,
+      guestHeroStyle: oppInfo.heroStyle
     });
 
     sendMessage({
@@ -402,7 +402,7 @@ window.BattleMulti = (() => {
       hostNick: profile.nickname,
       hostStage: profile.highestStage,
       hostCleared120: profile.cleared120,
-      hostCamo: profile.camo,
+      hostHeroStyle: profile.heroStyle,
       obstacles
     });
 
@@ -421,7 +421,7 @@ window.BattleMulti = (() => {
       nick: data.hostNick || oppInfo.nick,
       highestStage: data.hostStage || 1,
       cleared120: Boolean(data.hostCleared120),
-      camo: data.hostCamo || 'cobalt'
+      heroStyle: data.hostHeroStyle || 'vanguard'
     };
 
     const profile = ui.getProfile();
@@ -432,8 +432,8 @@ window.BattleMulti = (() => {
     window.BattleEngine.startMatch({
       mode: 'MULTI_GUEST',
       stage: 13,
-      hostCamo: oppInfo.camo,
-      guestCamo: profile.camo,
+      hostHeroStyle: oppInfo.heroStyle,
+      guestHeroStyle: profile.heroStyle,
       obstacles: data.obstacles
     });
 
@@ -717,7 +717,7 @@ window.BattleMulti = (() => {
             nick: data.guestNick || '참가자',
             highestStage: data.guestStage || 1,
             cleared120: Boolean(data.guestCleared120),
-            camo: data.guestCamo || 'olive'
+            heroStyle: data.guestHeroStyle || 'titan'
           };
           window.BattleAudio.roomJoin();
           ui.setWaitingGuestJoined(oppInfo);
@@ -739,7 +739,7 @@ window.BattleMulti = (() => {
             handlePeerLeftPostMatch();
           } else if (phase === 'WAITING') {
             stopHostAutoStartCountdown();
-            oppInfo = { nick: '', highestStage: 1, cleared120: false, camo: 'olive' };
+            oppInfo = { nick: '', highestStage: 1, cleared120: false, heroStyle: 'titan' };
             ui.toast(t('toastGuestLeftWait'), 'warn');
             ui.resetWaitingGuestSlot();
           }

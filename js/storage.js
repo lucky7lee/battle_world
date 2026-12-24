@@ -12,7 +12,7 @@ window.BattleStorage = (() => {
 
   const DEFAULT_PROFILE = () => ({
     nickname: '',
-    camo: 'cobalt', // 'cobalt' | 'olive'
+    heroStyle: 'vanguard', // 'vanguard' | 'titan'
     highestStage: 1, // 1..120
     cleared120: false,
     wins: 0,
@@ -26,9 +26,10 @@ window.BattleStorage = (() => {
       if (!raw) return DEFAULT_PROFILE();
       const d = JSON.parse(raw);
       const highest = Math.max(1, Math.min(MAX_STAGE, Number(d.highestStage) || 1));
+      const heroStyle = d.heroStyle === 'titan' || d.camo === 'olive' ? 'titan' : 'vanguard';
       return {
         nickname: typeof d.nickname === 'string' ? d.nickname.slice(0, 10) : '',
-        camo: d.camo === 'olive' ? 'olive' : 'cobalt',
+        heroStyle,
         highestStage: highest,
         cleared120: Boolean(d.cleared120),
         wins: Math.max(0, Number(d.wins) || 0),

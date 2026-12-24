@@ -79,20 +79,20 @@
           </div>
 
           <div class="field-group">
-            <span class="field-label" data-i18n="labelCamo">아군 기갑부대 도색 선택 (4대 편성)</span>
-            <div class="camo-selector" role="radiogroup" aria-label="부대 도색 선택">
-              <button type="button" id="btn-camo-cobalt" class="camo-card active" data-camo="cobalt" aria-pressed="true">
-                <canvas id="camo-cobalt-canvas" width="66" height="64" class="camo-mini-canvas"></canvas>
+            <span class="field-label" data-i18n="labelHeroTank">유저 전차 선택 (직접 조종 주인공)</span>
+            <div class="camo-selector" role="radiogroup" aria-label="유저 전차 선택">
+              <button type="button" id="btn-hero-vanguard" class="camo-card active" data-hero="vanguard" aria-pressed="true">
+                <canvas id="hero-vanguard-canvas" width="66" height="66" class="camo-mini-canvas"></canvas>
                 <div class="camo-info">
-                  <strong data-i18n="camoCobalt">연합 코발트</strong>
-                  <small data-i18n="camoCobaltSub">강철 블루 기갑사단</small>
+                  <strong data-i18n="heroVanguard">발키리 스틸</strong>
+                  <small data-i18n="heroVanguardSub">로열 블루 영웅 전차</small>
                 </div>
               </button>
-              <button type="button" id="btn-camo-olive" class="camo-card" data-camo="olive" aria-pressed="false">
-                <canvas id="camo-olive-canvas" width="66" height="64" class="camo-mini-canvas"></canvas>
+              <button type="button" id="btn-hero-titan" class="camo-card" data-hero="titan" aria-pressed="false">
+                <canvas id="hero-titan-canvas" width="66" height="66" class="camo-mini-canvas"></canvas>
                 <div class="camo-info">
-                  <strong data-i18n="camoOlive">야전 올리브</strong>
-                  <small data-i18n="camoOliveSub">특공 그린 기갑사단</small>
+                  <strong data-i18n="heroTitan">타이탄 골드</strong>
+                  <small data-i18n="heroTitanSub">황금 중장갑 영웅 전차</small>
                 </div>
               </button>
             </div>
@@ -227,10 +227,10 @@
 
         <!-- Subtle Bottom Control Hint Bar -->
         <div class="arena-control-hint" id="arena-control-hint">
-          <span class="hint-chip" data-i18n="hintSwitch">👆 차량 클릭: 직접 조종</span>
-          <span class="hint-chip" data-i18n="hintMove">🛞 이동: 아군 진영 클릭</span>
-          <span class="hint-chip" data-i18n="hintPack">🔋 보급충전: 길게 누르기 / 우클릭</span>
+          <span class="hint-chip" data-i18n="hintMove">🛞 전차이동: 내 진영 클릭 / 방향키</span>
+          <span class="hint-chip" data-i18n="hintPack">🔋 전차충전(2초): 길게 / 우클릭</span>
           <span class="hint-chip" data-i18n="hintThrow">💥 발사: 적 진영 클릭</span>
+          <span class="hint-chip" data-i18n="hintMlrs">🚀 다연장: 자동충전 후 터치→적 터치</span>
         </div>
       </div>
     </section>
