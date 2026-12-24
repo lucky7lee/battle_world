@@ -17,17 +17,17 @@ window.BattleVehicles = (() => {
     light: 0.97,
     apc:   1.02,
     tank:  1.07,
-    mlrs:  1.20
+    mlrs:  1.14
   };
-  const HERO_TANK_SCALE = 1.24;
+  const HERO_TANK_SCALE = 1.10;
 
   const UNIT_RADIUS = {
     light: 20,
     apc:   21,
     tank:  22,
-    mlrs:  25
+    mlrs:  24
   };
-  const HERO_TANK_RADIUS = 25;
+  const HERO_TANK_RADIUS = 23;
 
   // 30 Distinct Level-Coded Enemy Armor Palettes (Stages 1~30, cycling across Tiers 1~4!)
   const STAGE_ENEMY_PALETTES = [
@@ -780,86 +780,123 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
-  // ==================== 4. FIXED MLRS SPECIAL ARTILLERY BATTERY (고정형 다연장로켓) ====================
+  // ==================== 4. FIXED MLRS MISSILE BATTERY TURRET (고정 포대 · 바퀴/궤도 없음) ====================
   function drawMlrsVehicle(ctx, pal, phase, aimAngle, recoil, isReady, isArmed) {
-    // Fixed reinforced concrete artillery pad base underneath!
+    // 1. Four diagonal heavy steel ground-anchor outrigger legs (unmistakably FIXED to the ground!)
     ctx.save();
-    ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+    const legAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+    legAngles.forEach((ang) => {
+      ctx.save();
+      ctx.rotate(ang);
+      // Hydraulic anchor strut
+      ctx.fillStyle = '#334155';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.3;
+      roundedRectPath(ctx, -4.5, 13, 9, 15, 2.2);
+      ctx.fill();
+      ctx.stroke();
+      // Heavy steel footpad bolted to earth
+      ctx.fillStyle = '#64748b';
+      roundedRectPath(ctx, -6.5, 24, 13, 5.5, 1.8);
+      ctx.fill();
+      ctx.stroke();
+      // Brass bolt rivet
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(0, 26.8, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // 2. Reinforced Octagonal Concrete & Steel Bunker Platform Base (NO wheels, NO tracks!)
+    const baseGrad = ctx.createRadialGradient(-4, -4, 4, 0, 0, 25);
+    baseGrad.addColorStop(0, '#475569');
+    baseGrad.addColorStop(0.65, '#273240');
+    baseGrad.addColorStop(1, '#111827');
+    ctx.fillStyle = baseGrad;
     ctx.strokeStyle = isArmed ? '#f97316' : (isReady ? '#4ade80' : '#94a3b8');
-    ctx.lineWidth = isArmed ? 2.6 : 1.6;
-    roundedRectPath(ctx, -26, -26, 52, 52, 9);
+    ctx.lineWidth = isArmed ? 2.6 : 1.8;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI / 4) * i + Math.PI / 8;
+      const px = Math.cos(a) * 23.5;
+      const py = Math.sin(a) * 23.5;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    // Corner anchor bolts
-    ctx.fillStyle = '#cbd5e1';
-    [[-21, -21], [21, -21], [-21, 21], [21, 21]].forEach(([bx, by]) => {
-      ctx.beginPath();
-      ctx.arc(bx, by, 2.1, 0, Math.PI * 2);
-      ctx.fill();
-    });
+
+    // Inner faction-colored armored pedestal ring
+    ctx.fillStyle = pal.hullDark;
+    ctx.strokeStyle = pal.hullLight;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 18.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rotary steel bearing ring gear ticks
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([3, 3.5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 15.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
 
-    drawTankTrack(ctx, -19.5, 2, 9.0, 44, 0, false);
-    drawTankTrack(ctx,  19.5, 2, 9.0, 44, 0, false);
-
-    const hullGrad = ctx.createLinearGradient(-16, -23, 16, 23);
-    hullGrad.addColorStop(0, pal.hullLight);
-    hullGrad.addColorStop(0.5, pal.hullMain);
-    hullGrad.addColorStop(1, pal.hullDark);
-    ctx.fillStyle = hullGrad;
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.8;
-    roundedRectPath(ctx, -16, -23, 32, 46, 4.5);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = pal.hullDark;
-    roundedRectPath(ctx, -14, -21.5, 28, 11, 3);
-    ctx.fill();
-    ctx.strokeStyle = pal.trim;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.fillStyle = pal.visor;
-    roundedRectPath(ctx, -11.5, -19.5, 23, 5.2, 1.5);
-    ctx.fill();
-    ctx.fillStyle = pal.hullMain;
-    ctx.fillRect(-1.5, -20, 3, 6.2);
-    ctx.fillStyle = pal.visorGlow;
-    ctx.fillRect(-9.5, -17.8, 5.2, 1.7);
-    ctx.fillRect(4.3, -17.8, 5.2, 1.7);
-
-    // Massive Multi-Rocket Launcher Pod
+    // 3. Swiveling Multi-Tube Missile Turret Pod mounted directly on the fixed bunker base!
     ctx.save();
-    ctx.translate(0, 5.5);
-    ctx.rotate(aimAngle * 0.55);
-    const recY = recoil * 4.5;
+    ctx.rotate(aimAngle * 0.6);
+    const recY = recoil * 4.2;
 
-    ctx.fillStyle = isArmed ? '#f97316' : '#facc15';
+    // Twin side hydraulic elevation cylinders
+    ctx.fillStyle = '#cbd5e1';
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.3;
-    roundedRectPath(ctx, -16, -15.5 + recY, 32, 30, 3.5);
+    ctx.lineWidth = 1;
+    roundedRectPath(ctx, -19, -8 + recY, 3.5, 16, 1.4);
+    ctx.fill(); ctx.stroke();
+    roundedRectPath(ctx, 15.5, -8 + recY, 3.5, 16, 1.4);
+    ctx.fill(); ctx.stroke();
+
+    // Faction-armored turret cradle & bold Yellow-Black Hazard Frame
+    const cradleGrad = ctx.createLinearGradient(-16, -17, 16, 17);
+    cradleGrad.addColorStop(0, pal.hullLight);
+    cradleGrad.addColorStop(0.5, pal.hullMain);
+    cradleGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = cradleGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.7;
+    roundedRectPath(ctx, -16.5, -17 + recY, 33, 34, 4.5);
     ctx.fill();
     ctx.stroke();
 
+    // Yellow-black hazard warning trim strips on left & right flanks
+    ctx.fillStyle = isArmed ? '#f97316' : '#facc15';
+    ctx.fillRect(-15.5, -14.5 + recY, 3.2, 29);
+    ctx.fillRect(12.3, -14.5 + recY, 3.2, 29);
     ctx.fillStyle = '#111827';
-    for (let hy = -13.5; hy <= 9.5; hy += 7) {
-      ctx.fillRect(-15.5, hy + recY, 3, 3.6);
-      ctx.fillRect(12.5, hy + recY, 3, 3.6);
+    for (let hy = -12.5; hy <= 10; hy += 6.8) {
+      ctx.fillRect(-15.5, hy + recY, 3.2, 3.2);
+      ctx.fillRect(12.3, hy + recY, 3.2, 3.2);
     }
 
-    const podGrad = ctx.createLinearGradient(-12.5, -14, 12.5, 13);
+    // Recessed Dark Armored Missile Silo Matrix
+    const podGrad = ctx.createLinearGradient(-12, -15, 12, 13);
     podGrad.addColorStop(0, '#334155');
     podGrad.addColorStop(0.5, '#1e293b');
     podGrad.addColorStop(1, '#0f172a');
     ctx.fillStyle = podGrad;
-    roundedRectPath(ctx, -12.5, -14 + recY, 25, 27, 2.5);
+    roundedRectPath(ctx, -12, -15 + recY, 24, 24.5, 2.5);
     ctx.fill();
 
-    const cols = [-8.2, -2.7, 2.7, 8.2];
-    const rows = [-9.8, -3.2, 3.4];
+    // 4x3 = 12 Crisp Glowing Missile Warhead Tips!
+    const cols = [-7.8, -2.6, 2.6, 7.8];
+    const rows = [-10.8, -4.2, 2.4];
     const now = Date.now();
-    const glow = isReady ? (0.78 + Math.sin(now * 0.015) * 0.22) : 0.85;
+    const glow = isReady ? (0.78 + Math.sin(now * 0.015) * 0.22) : 0.88;
 
     rows.forEach((ry) => {
       cols.forEach((rx) => {
@@ -869,24 +906,37 @@ window.BattleVehicles = (() => {
         ctx.fill();
         ctx.fillStyle = isReady ? `rgba(250, 204, 21, ${glow})` : '#ef4444';
         ctx.beginPath();
-        ctx.arc(rx, ry + recY, 1.7, 0, Math.PI * 2);
+        ctx.arc(rx, ry + recY, 1.75, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(rx - 0.5, ry - 0.5 + recY, 0.5, 0, Math.PI * 2);
+        ctx.arc(rx - 0.5, ry - 0.5 + recY, 0.52, 0, Math.PI * 2);
         ctx.fill();
       });
     });
 
+    // Rear Armored Blast Deflector & Compact Target Radar Bar
     ctx.fillStyle = pal.turret;
-    ctx.fillRect(-11, 8 + recY, 22, 4);
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(-7.5, 9.2 + recY, 15, 1.6);
+    roundedRectPath(ctx, -11, 10.5 + recY, 22, 4.8, 1.5);
+    ctx.fill();
+    ctx.fillStyle = pal.visorGlow;
+    ctx.fillRect(-7, 12 + recY, 14, 1.8);
 
+    // Mini glowing radar sensor dome at top-right corner of launcher
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(10.5, -14.5 + recY, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isArmed ? '#f97316' : (isReady ? '#4ade80' : '#38bdf8');
+    ctx.beginPath();
+    ctx.arc(10.5, -14.5 + recY, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Roaring fiery launch plume & blast shield backblast when firing!
     if (recoil > 0.22) {
-      drawMuzzleFlash(ctx, -6, -16, 13 * recoil, '#fef08a', '#ef4444');
-      drawMuzzleFlash(ctx,  6, -16, 13 * recoil, '#fef08a', '#ef4444');
-      drawMuzzleFlash(ctx,  0,  15, 12 * recoil, '#fb923c', '#991b1b');
+      drawMuzzleFlash(ctx, -6, -18, 14 * recoil, '#fef08a', '#ef4444');
+      drawMuzzleFlash(ctx,  6, -18, 14 * recoil, '#fef08a', '#ef4444');
+      drawMuzzleFlash(ctx,  0,  18, 12 * recoil, '#fb923c', '#991b1b');
     }
     ctx.restore();
   }
