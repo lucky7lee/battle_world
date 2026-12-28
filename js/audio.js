@@ -294,6 +294,44 @@ window.BattleAudio = (() => {
     draw() {
       playTone(440, 0.16, 'triangle', 0.11);
       playTone(440, 0.22, 'triangle', 0.11, null, 0.18);
+    },
+
+    // ==================== NEW FRONTLINE COMMAND SFX ====================
+    deployUnit() {
+      // Heavy armored ramp drop + radio confirm chime
+      playNoise(0.11, 900, 0.12, 0, 260, 0.9, 'lowpass');
+      playTone(320, 0.08, 'sawtooth', 0.07, 480, 0.02);
+      playTone(740, 0.12, 'triangle', 0.10, 980, 0.07);
+    },
+
+    flagCapture(isAlly = true) {
+      if (isAlly) {
+        [523.25, 659.25, 783.99].forEach((f, idx) => {
+          playTone(f, 0.14, 'triangle', 0.11, null, idx * 0.065);
+        });
+      } else {
+        playTone(420, 0.15, 'sawtooth', 0.09, 280);
+        playTone(310, 0.22, 'sawtooth', 0.09, 210, 0.12);
+      }
+    },
+
+    dashBoost() {
+      // Turbine jet whoosh + bass kick
+      playNoise(0.24, 1400, 0.18, 0, 3600, 1.3, 'bandpass');
+      playTone(160, 0.20, 'sawtooth', 0.12, 520);
+    },
+
+    hqAlarm() {
+      playTone(680, 0.14, 'square', 0.075, 520);
+      playTone(680, 0.14, 'square', 0.075, 520, 0.19);
+    },
+
+    hqExplode() {
+      // Earth-shattering Fortress detonation!
+      playNoise(0.85, 340, 0.36, 0, 60, 0.6, 'lowpass');
+      playNoise(0.45, 1600, 0.24, 0.05, 220, 0.85, 'bandpass');
+      playTone(95, 0.65, 'sine', 0.30, 22);
+      playTone(72, 0.55, 'sawtooth', 0.16, 24, 0.12);
     }
   };
 })();
