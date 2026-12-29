@@ -115,44 +115,48 @@
               <h2 data-i18n="headingHangar">🛡️ 주인공 사령관 전차 격납고</h2>
             </div>
 
-            <!-- Live Animated Hangar Turret Preview -->
-            <div class="hangar-viewport">
-              <canvas id="hangar-preview-canvas" width="320" height="148" aria-label="전차 미리보기"></canvas>
-              <div class="hangar-overlay-label">
-                <strong id="hangar-tank-name">발키리 스틸</strong>
-                <span id="hangar-tank-perk">⚡ 빠른 장전 · 고속 철갑 직사포</span>
+            <div class="hangar-body-grid">
+              <!-- Live Animated Hangar Turret Preview -->
+              <div class="hangar-viewport">
+                <canvas id="hangar-preview-canvas" width="320" height="148" aria-label="전차 미리보기"></canvas>
+                <div class="hangar-overlay-label">
+                  <strong id="hangar-tank-name">발키리 스틸</strong>
+                  <span id="hangar-tank-perk">⚡ 빠른 장전 · 고속 철갑 직사포</span>
+                </div>
               </div>
-            </div>
 
-            <!-- 3 Commander Tank Selector Tabs -->
-            <div class="tank-selector-row" id="tank-selector-row" role="radiogroup" aria-label="전차 선택">
-              <button type="button" class="tank-tab active" data-hero="vanguard">
-                <canvas id="tab-canvas-vanguard" width="48" height="48"></canvas>
-                <span data-i18n="tankVanguardShort">발키리</span>
-              </button>
-              <button type="button" class="tank-tab" data-hero="titan">
-                <canvas id="tab-canvas-titan" width="48" height="48"></canvas>
-                <span data-i18n="tankTitanShort">타이탄</span>
-              </button>
-              <button type="button" class="tank-tab" data-hero="phantom">
-                <canvas id="tab-canvas-phantom" width="48" height="48"></canvas>
-                <span data-i18n="tankPhantomShort">팬텀</span>
-              </button>
-            </div>
+              <div class="hangar-controls-col">
+                <!-- 3 Commander Tank Selector Tabs -->
+                <div class="tank-selector-row" id="tank-selector-row" role="radiogroup" aria-label="전차 선택">
+                  <button type="button" class="tank-tab active" data-hero="vanguard">
+                    <canvas id="tab-canvas-vanguard" width="48" height="48"></canvas>
+                    <span data-i18n="tankVanguardShort">발키리</span>
+                  </button>
+                  <button type="button" class="tank-tab" data-hero="titan">
+                    <canvas id="tab-canvas-titan" width="48" height="48"></canvas>
+                    <span data-i18n="tankTitanShort">타이탄</span>
+                  </button>
+                  <button type="button" class="tank-tab" data-hero="phantom">
+                    <canvas id="tab-canvas-phantom" width="48" height="48"></canvas>
+                    <span data-i18n="tankPhantomShort">팬텀</span>
+                  </button>
+                </div>
 
-            <!-- Stat Bars -->
-            <div class="tank-stats-box">
-              <div class="stat-row">
-                <span data-i18n="statFire">화력</span>
-                <div class="stat-track"><div id="stat-fire-fill" class="stat-fill fire" style="width:84%"></div></div>
-              </div>
-              <div class="stat-row">
-                <span data-i18n="statArmor">장갑</span>
-                <div class="stat-track"><div id="stat-armor-fill" class="stat-fill armor" style="width:76%"></div></div>
-              </div>
-              <div class="stat-row">
-                <span data-i18n="statSpeed">기동</span>
-                <div class="stat-track"><div id="stat-speed-fill" class="stat-fill speed" style="width:82%"></div></div>
+                <!-- Stat Bars -->
+                <div class="tank-stats-box">
+                  <div class="stat-row">
+                    <span data-i18n="statFire">화력</span>
+                    <div class="stat-track"><div id="stat-fire-fill" class="stat-fill fire" style="width:84%"></div></div>
+                  </div>
+                  <div class="stat-row">
+                    <span data-i18n="statArmor">장갑</span>
+                    <div class="stat-track"><div id="stat-armor-fill" class="stat-fill armor" style="width:76%"></div></div>
+                  </div>
+                  <div class="stat-row">
+                    <span data-i18n="statSpeed">기동</span>
+                    <div class="stat-track"><div id="stat-speed-fill" class="stat-fill speed" style="width:82%"></div></div>
+                  </div>
+                </div>
               </div>
             </div>
 

@@ -1,5 +1,9 @@
 /**
- * Battle World: 100-Level World War Frontline — Progression, Campaigns & Profile Storage
+ * Battle World: 100-Level World War Frontline — Balanced Progression, Campaigns & Profile Storage
+ * Difficulty Curve Philosophy:
+ *  - Enemy AI always holds a slight, fair edge over Allied AI (growing gently from Lv 1 to Lv 100)
+ *    so AFK play gradually loses the front, while active Hero Tank combat + 10s MLRS + Surge
+ *    decisively turns the tide into a thrilling, well-paced victory across all 100 levels!
  */
 window.BattleStorage = (() => {
   const PROFILE_KEY = 'battle_world_100lv_v3';
@@ -69,65 +73,76 @@ window.BattleStorage = (() => {
     }
   ];
 
-  // 10 Distinct Enemy Armor Palettes cycling smoothly across 100 levels (every 10 levels changes elite division color!)
+  // 10 Distinct Enemy Division Palettes (changes every 10 levels!)
   const ENEMY_PALETTES = [
-    { hullMain: '#b91c1c', hullLight: '#f87171', hullDark: '#450a0a', turret: '#dc2626', turretTop: '#fca5a5', accent: '#fbbf24' }, // Lv 1-10 Crimson
-    { hullMain: '#c2410c', hullLight: '#fb923c', hullDark: '#431407', turret: '#ea580c', turretTop: '#fdba74', accent: '#fde047' }, // Lv 11-20 Flame Orange
-    { hullMain: '#a16207', hullLight: '#facc15', hullDark: '#422006', turret: '#ca8a04', turretTop: '#fef08a', accent: '#f97316' }, // Lv 21-30 Desert Gold
-    { hullMain: '#9f1239', hullLight: '#fb7185', hullDark: '#4c0519', turret: '#e11d48', turretTop: '#fda4af', accent: '#fde047' }, // Lv 31-40 Rose Ruby
-    { hullMain: '#6b21a8', hullLight: '#c084fc', hullDark: '#3b0764', turret: '#7e22ce', turretTop: '#d8b4fe', accent: '#fbbf24' }, // Lv 41-50 Winter Violet
-    { hullMain: '#475569', hullLight: '#94a3b8', hullDark: '#0f172a', turret: '#64748b', turretTop: '#cbd5e1', accent: '#ef4444' }, // Lv 51-60 Iron Steel
-    { hullMain: '#0f766e', hullLight: '#2dd4bf', hullDark: '#042f2e', turret: '#0d9488', turretTop: '#5eead4', accent: '#f43f5e' }, // Lv 61-70 Rhine Teal
-    { hullMain: '#4d7c0f', hullLight: '#a3e635', hullDark: '#1a2e05', turret: '#65a30d', turretTop: '#bef264', accent: '#ef4444' }, // Lv 71-80 Venom Olive
-    { hullMain: '#7f1d1d', hullLight: '#fb923c', hullDark: '#1f0404', turret: '#991b1b', turretTop: '#fde047', accent: '#ffffff' }, // Lv 81-90 Magma Guard
-    { hullMain: '#18181b', hullLight: '#f43f5e', hullDark: '#030712', turret: '#9f1239', turretTop: '#fde047', accent: '#ffffff' }  // Lv 91-100 Imperial Black
+    { hullMain: '#b91c1c', hullLight: '#f87171', hullDark: '#450a0a', turret: '#dc2626', turretTop: '#fca5a5', accent: '#fbbf24' }, // Lv 1-10
+    { hullMain: '#c2410c', hullLight: '#fb923c', hullDark: '#431407', turret: '#ea580c', turretTop: '#fdba74', accent: '#fde047' }, // Lv 11-20
+    { hullMain: '#a16207', hullLight: '#facc15', hullDark: '#422006', turret: '#ca8a04', turretTop: '#fef08a', accent: '#f97316' }, // Lv 21-30
+    { hullMain: '#9f1239', hullLight: '#fb7185', hullDark: '#4c0519', turret: '#e11d48', turretTop: '#fda4af', accent: '#fde047' }, // Lv 31-40
+    { hullMain: '#6b21a8', hullLight: '#c084fc', hullDark: '#3b0764', turret: '#7e22ce', turretTop: '#d8b4fe', accent: '#fbbf24' }, // Lv 41-50
+    { hullMain: '#475569', hullLight: '#94a3b8', hullDark: '#0f172a', turret: '#64748b', turretTop: '#cbd5e1', accent: '#ef4444' }, // Lv 51-60
+    { hullMain: '#0f766e', hullLight: '#2dd4bf', hullDark: '#042f2e', turret: '#0d9488', turretTop: '#5eead4', accent: '#f43f5e' }, // Lv 61-70
+    { hullMain: '#4d7c0f', hullLight: '#a3e635', hullDark: '#1a2e05', turret: '#65a30d', turretTop: '#bef264', accent: '#ef4444' }, // Lv 71-80
+    { hullMain: '#7f1d1d', hullLight: '#fb923c', hullDark: '#1f0404', turret: '#991b1b', turretTop: '#fde047', accent: '#ffffff' }, // Lv 81-90
+    { hullMain: '#18181b', hullLight: '#f43f5e', hullDark: '#030712', turret: '#9f1239', turretTop: '#fde047', accent: '#ffffff' }  // Lv 91-100
   ];
 
   /**
-   * Computes rich, progressively escalating battle parameters for Level 1 ~ 100!
+   * Carefully calibrated 100-Level Difficulty Curve:
+   *  - Enemy AI always edges out Allied AI slightly (~1.12x at Lv1 -> ~1.30x at Lv100)
+   *    so Allied AI alone cannot auto-win; Player's Hero Tank & 10s MLRS decide the war!
+   *  - Hero Tank & MLRS scale cleanly with level so Lv 100 is exciting & challenging, never unfair.
    */
   function getLevelConfig(levelNum) {
     const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(levelNum) || 1)));
     const p = (lv - 1) / (MAX_LEVEL - 1); // 0.0 -> 1.0 across Lv 1..100
+    // Gentle S-curve easing for smooth mid-game ramp and satisfying late-game challenge
+    const curve = Math.pow(p, 0.92);
+
     const campIdx = Math.min(CAMPAIGNS.length - 1, Math.floor((lv - 1) / 20));
     const camp = CAMPAIGNS[campIdx];
     const palIdx = Math.min(ENEMY_PALETTES.length - 1, Math.floor((lv - 1) / 10));
     const enemyPalette = ENEMY_PALETTES[palIdx];
 
-    // Unit Roster unlocks progressively as levels rise (both sides get big exciting combined-arms!)
-    // Available classes: 'light' (미니차량), 'apc' (장갑차), 'tank' (전차), 'heli' (공격헬기), 'drone' (전투드론), 'heavy' (중화력전차)
-    const enemyRoster = ['light', 'apc'];
-    const allyRoster = ['light', 'apc'];
+    // Progressive Combined-Arms Unlocks
+    const enemyRoster = ['light', 'apc', 'heli'];
+    const allyRoster = ['light', 'apc', 'heli'];
 
-    // Even from Level 1, helicopters join the battle so the war feels awesome right away!
-    enemyRoster.push('heli');
-    allyRoster.push('heli');
+    if (lv >= 5)  { enemyRoster.push('tank'); }
+    if (lv >= 7)  { allyRoster.push('tank'); }
+    if (lv >= 15) { enemyRoster.push('drone'); }
+    if (lv >= 18) { allyRoster.push('drone'); }
+    if (lv >= 30) { enemyRoster.push('heavy'); }
+    if (lv >= 36) { allyRoster.push('heavy'); }
 
-    if (lv >= 4) { enemyRoster.push('tank'); allyRoster.push('tank'); }
-    if (lv >= 12) { enemyRoster.push('drone'); }
-    if (lv >= 15) { allyRoster.push('drone'); }
-    if (lv >= 28) { enemyRoster.push('heavy'); }
-    if (lv >= 35) { allyRoster.push('heavy'); }
+    // Lively Combined-Arms Army Sizes (Enemy always +1 to +4 larger so player must tip the balance!)
+    const allyMaxUnits  = Math.min(12, 6 + Math.floor(lv / 16));       // Lv1: 6  -> Lv100: 12
+    const enemyMaxUnits = Math.min(16, 7 + Math.floor(lv / 10.5));     // Lv1: 7  -> Lv100: 16
+    const allySpawnInterval  = Math.max(2.6, 3.8 - curve * 1.15);      // 3.8s -> 2.65s
+    const enemySpawnInterval = Math.max(1.85, 3.35 - curve * 1.48);    // 3.35s -> 1.87s
 
-    // Army scale: Large, chaotic, exciting AI armies on BOTH sides!
-    // Enemy army cap grows faster than Ally army cap so Hero Tank + 10s MLRS are decisive!
-    const allyMaxUnits = Math.min(13, 7 + Math.floor(lv / 16));      // 7 -> 13 active AI allies
-    const enemyMaxUnits = Math.min(18, 7 + Math.floor(lv / 8.5));    // 7 -> 18 active AI enemies
-    const allySpawnInterval = Math.max(2.3, 3.6 - p * 1.1);
-    const enemySpawnInterval = Math.max(1.55, 3.5 - p * 1.9);
+    // Shared World Power Scale so numbers climb smoothly without runaway HP sponges
+    const baseScale = 1.0 + curve * 1.05; // 1.0x (Lv1) -> 2.05x (Lv100)
 
-    // Enemy AI intelligence & stats scale smoothly across 100 levels
-    const enemyAiSkill = 0.62 + p * 0.88;     // Aim precision, reaction, dodging
-    const enemyHpMult = 0.82 + p * 1.35;      // Tougher armor in late levels
-    const enemyDmgMult = 0.78 + p * 0.95;
-    const enemySpeedMult = 0.92 + p * 0.28;
-    const enemyFireRateMult = 0.86 + p * 0.55;
+    // Allied AI is slightly weaker than Enemy AI (Enemy holds ~12%..28% AI-vs-AI advantage)
+    const allyAiHpMult   = baseScale * (0.90 - curve * 0.04); // 0.90 -> 1.76
+    const allyAiDmgMult  = baseScale * (0.86 - curve * 0.04); // 0.86 -> 1.68
+    const enemyHpMult    = baseScale * (0.98 + curve * 0.14); // 0.98 -> 2.30
+    const enemyDmgMult   = baseScale * (0.94 + curve * 0.12); // 0.94 -> 2.17
+    const enemySpeedMult = 0.94 + curve * 0.22;               // 0.94 -> 1.16
+    const enemyFireRateMult = 0.90 + curve * 0.36;            // 0.90 -> 1.26
+    const enemyAiSkill   = 0.58 + curve * 0.82;               // Smarter aim & Ace dodging
 
-    // HQ & Rival Ace Commander Tank stats
-    const allyHqHp = Math.round(160 + p * 140);
-    const enemyHqHp = Math.round(145 + p * 340); // Lv 1: 145 -> Lv 100: 485
-    const enemyAceHp = Math.round(20 + p * 46);  // Rival Enemy Commander Tank!
-    const enemyMlrsInterval = Math.max(11.5, 22 - p * 10.5);
+    // Hero Tank & MLRS scale cleanly with baseScale so Hero stays the decisive star at EVERY level!
+    const heroHpScale    = baseScale * 1.06;
+    const heroDmgScale   = baseScale * 1.04;
+    const mlrsDmgScale   = baseScale * 1.08;
+
+    // Dual Bases (HQ) & Rival Enemy Ace Tank
+    const allyHqHp   = Math.round(180 + curve * 190); // Lv1: 180 -> Lv100: 370
+    const enemyHqHp  = Math.round(195 + curve * 325); // Lv1: 195 -> Lv100: 520
+    const enemyAceHp = Math.round(24  + curve * 52);  // Lv1: 24  -> Lv100: 76
+    const enemyMlrsInterval = Math.max(12.5, 23.0 - curve * 10.5);
 
     const isBossLevel = (lv % 10 === 0);
 
@@ -147,15 +162,20 @@ window.BattleStorage = (() => {
       allyMaxUnits,
       enemyMaxUnits: isBossLevel ? enemyMaxUnits + 2 : enemyMaxUnits,
       allySpawnInterval,
-      enemySpawnInterval: isBossLevel ? enemySpawnInterval * 0.86 : enemySpawnInterval,
+      enemySpawnInterval: isBossLevel ? enemySpawnInterval * 0.90 : enemySpawnInterval,
+      allyAiHpMult,
+      allyAiDmgMult,
       enemyAiSkill,
-      enemyHpMult: isBossLevel ? enemyHpMult * 1.12 : enemyHpMult,
+      enemyHpMult: isBossLevel ? enemyHpMult * 1.08 : enemyHpMult,
       enemyDmgMult,
       enemySpeedMult,
       enemyFireRateMult,
+      heroHpScale,
+      heroDmgScale,
+      mlrsDmgScale,
       allyHqHp,
-      enemyHqHp: isBossLevel ? Math.round(enemyHqHp * 1.18) : enemyHqHp,
-      enemyAceHp: isBossLevel ? Math.round(enemyAceHp * 1.25) : enemyAceHp,
+      enemyHqHp: isBossLevel ? Math.round(enemyHqHp * 1.14) : enemyHqHp,
+      enemyAceHp: isBossLevel ? Math.round(enemyAceHp * 1.18) : enemyAceHp,
       enemyMlrsInterval,
       isBossLevel
     };
@@ -163,9 +183,9 @@ window.BattleStorage = (() => {
 
   const DEFAULT_PROFILE = () => ({
     nickname: 'Commander',
-    heroStyle: 'vanguard', // 'vanguard' | 'titan' | 'phantom'
-    unlockedLevel: 1,      // 1..100
-    stars: {},             // { [level]: 1..3 }
+    heroStyle: 'vanguard',
+    unlockedLevel: 1,
+    stars: {},
     bestSurvivalWave: 0,
     wins: 0,
     losses: 0

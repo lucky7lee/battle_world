@@ -174,7 +174,7 @@ window.BattleEngine = (() => {
         this.mouse.lastMoveMs = Date.now();
 
         if (e.pointerType === 'touch' && this.dragPointerId === e.pointerId && this.dragStart) {
-          if (dist(this.dragStart.x, this.dragStart.y, pos.x, pos.y) > 14) {
+          if (dist(this.dragStart.x, this.dragStart.y, pos.x, pos.y) > 8) {
             this.dragMoved = true;
             this.moveTarget = { x: pos.x, y: pos.y };
           }
@@ -345,9 +345,8 @@ window.BattleEngine = (() => {
 
     _createHeroTank() {
       const spec = BattleVehicles.getHeroSpec(this.heroStyle);
-      // Scale Hero Tank HP & firepower gently with level so late levels feel awesome and heroic!
-      const lvScale = 1 + (this.levelCfg.level - 1) * 0.008;
-      const maxHp = Math.round(spec.maxHp * lvScale * 1.15);
+      const cfg = this.levelCfg;
+      const maxHp = Math.round(spec.maxHp * (cfg.heroHpScale || 1.05));
       return {
         id: 'hero',
         isHero: true,
@@ -359,7 +358,7 @@ window.BattleEngine = (() => {
         r: BattleVehicles.HERO_TANK_RADIUS,
         hp: maxHp,
         maxHp,
-        dmgScale: 1 + (this.levelCfg.level - 1) * 0.006,
+        dmgScale: cfg.heroDmgScale || 1.04,
         heading: 0,
         turretAngle: 0,
         walkPhase: 0,
@@ -407,10 +406,9 @@ window.BattleEngine = (() => {
       const cfg = this.levelCfg;
       const isEnemy = team === 'enemy';
       const waveBoost = this.mode === 'survival' ? (1 + (this.wave - 1) * 0.09) : 1;
-      const allyLvBoost = 1 + (cfg.level - 1) * 0.007;
 
-      const hp = st.hp * (isEnemy ? cfg.enemyHpMult * waveBoost : allyLvBoost);
-      const dmg = st.damage * (isEnemy ? cfg.enemyDmgMult * (1 + (this.wave - 1) * 0.04) : allyLvBoost);
+      const hp = st.hp * (isEnemy ? cfg.enemyHpMult * waveBoost : (cfg.allyAiHpMult || 0.9));
+      const dmg = st.damage * (isEnemy ? cfg.enemyDmgMult * (1 + (this.wave - 1) * 0.04) : (cfg.allyAiDmgMult || 0.86));
 
       const u = {
         id: Math.random().toString(36).slice(2, 9),
@@ -732,7 +730,7 @@ window.BattleEngine = (() => {
         const py = ux * 6.5;
         [-1, 1].forEach((side) => {
           this.projectiles.push({
-            team: 'ally', kind: 'phantom',
+            team: 'ally', kind: 'phantom', isHeroShot: true,
             x: h.x + ux * 26 + px * side, y: h.y + uy * 26 + py * side,
             vx: ux * spec.projSpeed, vy: uy * spec.projSpeed,
             damage: dmg, splashRadius: 0, isSplash: false, life: 1.5
@@ -741,7 +739,7 @@ window.BattleEngine = (() => {
         BattleAudio.fireWeapon('apc', true);
       } else {
         this.projectiles.push({
-          team: 'ally', kind: 'shell',
+          team: 'ally', kind: 'shell', isHeroShot: true,
           x: h.x + ux * 28, y: h.y + uy * 28,
           vx: ux * spec.projSpeed, vy: uy * spec.projSpeed,
           damage: dmg, splashRadius: spec.splashRadius, isSplash: spec.splashRadius > 0, life: 1.55
@@ -1049,8 +1047,8 @@ window.BattleEngine = (() => {
             flightElapsed: 0,
             flightDuration: flightTime,
             altitude: 0,
-            // Massive 2cm radius barrage: first rocket deals full 2cm-radius shockwave + each rocket adds devastating multi-blast!
-            damage: s.team === 'ally' ? 14.0 : 3.2,
+            // Massive 2cm radius barrage scaled cleanly with level so MLRS always annihilates packs!
+            damage: s.team === 'ally' ? (13.5 * (this.levelCfg.mlrsDmgScale || 1.0)) : (3.2 * (this.levelCfg.enemyDmgMult || 1.0)),
             splashRadius: s.team === 'ally' ? s.blastRadius : s.blastRadius * 0.72,
             blastCenterX: s.tx,
             blastCenterY: s.ty,
@@ -1126,11 +1124,12 @@ window.BattleEngine = (() => {
         }
         if (hitSomething) { this.projectiles.splice(i, 1); continue; }
 
-        // 2. Opposing Base (HQ)
+        // 2. Opposing Base (HQ) — AI deals moderated chip damage while Hero Tank packs decisive siege power!
         const targetHq = p.team === 'ally' ? this.enemyHq : this.allyHq;
         if (Math.abs(p.x - targetHq.x) <= 56 && Math.abs(p.y - targetHq.y) <= 26) {
           if (!(this.mode === 'survival' && p.team === 'ally')) {
-            this._damageHq(targetHq, p.damage, p.team === 'enemy');
+            const hqDmg = p.isHeroShot ? (p.damage * 1.25) : (p.damage * 0.65);
+            this._damageHq(targetHq, hqDmg, p.team === 'enemy');
           }
           this._spawnBurst(p.x, p.y, '#fb923c', 7);
           this.projectiles.splice(i, 1);
