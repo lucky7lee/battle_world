@@ -1,115 +1,171 @@
 /**
- * Battle World: Frontline Command — 6 World War Theaters Config & Local Persistence
+ * Battle World: 100-Level World War Frontline — Progression, Campaigns & Profile Storage
  */
 window.BattleStorage = (() => {
-  const PROFILE_KEY = 'battle_world_command_v2';
+  const PROFILE_KEY = 'battle_world_100lv_v3';
+  const MAX_LEVEL = 100;
 
-  // 6 Distinct World War Theaters (Unique Biomes, Rivers/Bridges, Enemy Colors, AI Doctrines!)
-  const THEATERS = [
+  // 5 World War Campaigns x 20 Levels each = 100 Levels!
+  const CAMPAIGNS = [
     {
       id: 1,
+      minLv: 1,
+      maxLv: 20,
       biome: 'beach',
-      groundTop: '#5e6b4c',
-      groundMid: '#8a825c',
-      groundBot: '#c7b281',
+      groundTop: '#566447',
+      groundMid: '#857e58',
+      groundBot: '#c4af7e',
       swatch: '#c7b281',
-      enemyPalette: { hullMain: '#b91c1c', hullLight: '#f87171', hullDark: '#450a0a', turret: '#dc2626', turretTop: '#fca5a5', accent: '#fbbf24' },
-      enemyHqHp: 110,
-      allyHqHp: 110,
-      enemySpawnInterval: 6.6,
-      enemyAiLevel: 0.72,
-      enemyMlrsInterval: 22,
       hasRiver: false,
       obstacleSet: ['hedgehog', 'bunker', 'sandbag_wall', 'hedgehog']
     },
     {
       id: 2,
+      minLv: 21,
+      maxLv: 40,
       biome: 'desert',
-      groundTop: '#9c7c48',
-      groundMid: '#b89458',
-      groundBot: '#cfa96c',
+      groundTop: '#967644',
+      groundMid: '#b59155',
+      groundBot: '#cda76a',
       swatch: '#d9a441',
-      enemyPalette: { hullMain: '#c2410c', hullLight: '#fb923c', hullDark: '#431407', turret: '#ea580c', turretTop: '#fdba74', accent: '#fde047' },
-      enemyHqHp: 135,
-      allyHqHp: 115,
-      enemySpawnInterval: 5.8,
-      enemyAiLevel: 0.84,
-      enemyMlrsInterval: 19,
       hasRiver: false,
       obstacleSet: ['ammo_crates', 'stone_ruin', 'sandbag_wall', 'ammo_crates']
     },
     {
       id: 3,
+      minLv: 41,
+      maxLv: 60,
       biome: 'snow_forest',
-      groundTop: '#4a5d66',
-      groundMid: '#687d87',
-      groundBot: '#8fa4ad',
+      groundTop: '#455963',
+      groundMid: '#647984',
+      groundBot: '#899fa9',
       swatch: '#7da1b3',
-      enemyPalette: { hullMain: '#6b21a8', hullLight: '#c084fc', hullDark: '#3b0764', turret: '#7e22ce', turretTop: '#d8b4fe', accent: '#fbbf24' },
-      enemyHqHp: 155,
-      allyHqHp: 120,
-      enemySpawnInterval: 5.3,
-      enemyAiLevel: 0.94,
-      enemyMlrsInterval: 17,
       hasRiver: false,
       obstacleSet: ['bunker', 'stone_ruin', 'sandbag_wall', 'bunker']
     },
     {
       id: 4,
-      biome: 'steppe',
-      groundTop: '#4b5a36',
-      groundMid: '#5c6b42',
-      groundBot: '#465432',
-      swatch: '#6b8043',
-      enemyPalette: { hullMain: '#475569', hullLight: '#94a3b8', hullDark: '#0f172a', turret: '#64748b', turretTop: '#cbd5e1', accent: '#ef4444' },
-      enemyHqHp: 175,
-      allyHqHp: 125,
-      enemySpawnInterval: 4.8,
-      enemyAiLevel: 1.04,
-      enemyMlrsInterval: 15,
-      hasRiver: false,
-      obstacleSet: ['sandbag_wall', 'hedgehog', 'sandbag_wall', 'hedgehog']
-    },
-    {
-      id: 5,
+      minLv: 61,
+      maxLv: 80,
       biome: 'rhine_river',
-      groundTop: '#3e5441',
-      groundMid: '#4c634f',
-      groundBot: '#3a4f3d',
+      groundTop: '#3c5240',
+      groundMid: '#4a614d',
+      groundBot: '#384d3c',
       swatch: '#38bdf8',
-      enemyPalette: { hullMain: '#0f766e', hullLight: '#2dd4bf', hullDark: '#042f2e', turret: '#0d9488', turretTop: '#5eead4', accent: '#f43f5e' },
-      enemyHqHp: 195,
-      allyHqHp: 130,
-      enemySpawnInterval: 4.6,
-      enemyAiLevel: 1.12,
-      enemyMlrsInterval: 14,
-      hasRiver: true, // Iconic Rhine River with 2 steel crossing bridges!
+      hasRiver: true,
       obstacleSet: ['bunker', 'hedgehog', 'bunker', 'hedgehog']
     },
     {
-      id: 6,
+      id: 5,
+      minLv: 81,
+      maxLv: 100,
       biome: 'berlin_ruins',
-      groundTop: '#2c292b',
-      groundMid: '#3a3536',
-      groundBot: '#292628',
+      groundTop: '#2c272a',
+      groundMid: '#3a3436',
+      groundBot: '#272426',
       swatch: '#ef4444',
-      enemyPalette: { hullMain: '#18181b', hullLight: '#f43f5e', hullDark: '#030712', turret: '#9f1239', turretTop: '#fde047', accent: '#ffffff' },
-      enemyHqHp: 230,
-      allyHqHp: 135,
-      enemySpawnInterval: 4.1,
-      enemyAiLevel: 1.24,
-      enemyMlrsInterval: 12.5,
       hasRiver: false,
       obstacleSet: ['stone_ruin', 'bunker', 'hedgehog', 'stone_ruin']
     }
   ];
 
+  // 10 Distinct Enemy Armor Palettes cycling smoothly across 100 levels (every 10 levels changes elite division color!)
+  const ENEMY_PALETTES = [
+    { hullMain: '#b91c1c', hullLight: '#f87171', hullDark: '#450a0a', turret: '#dc2626', turretTop: '#fca5a5', accent: '#fbbf24' }, // Lv 1-10 Crimson
+    { hullMain: '#c2410c', hullLight: '#fb923c', hullDark: '#431407', turret: '#ea580c', turretTop: '#fdba74', accent: '#fde047' }, // Lv 11-20 Flame Orange
+    { hullMain: '#a16207', hullLight: '#facc15', hullDark: '#422006', turret: '#ca8a04', turretTop: '#fef08a', accent: '#f97316' }, // Lv 21-30 Desert Gold
+    { hullMain: '#9f1239', hullLight: '#fb7185', hullDark: '#4c0519', turret: '#e11d48', turretTop: '#fda4af', accent: '#fde047' }, // Lv 31-40 Rose Ruby
+    { hullMain: '#6b21a8', hullLight: '#c084fc', hullDark: '#3b0764', turret: '#7e22ce', turretTop: '#d8b4fe', accent: '#fbbf24' }, // Lv 41-50 Winter Violet
+    { hullMain: '#475569', hullLight: '#94a3b8', hullDark: '#0f172a', turret: '#64748b', turretTop: '#cbd5e1', accent: '#ef4444' }, // Lv 51-60 Iron Steel
+    { hullMain: '#0f766e', hullLight: '#2dd4bf', hullDark: '#042f2e', turret: '#0d9488', turretTop: '#5eead4', accent: '#f43f5e' }, // Lv 61-70 Rhine Teal
+    { hullMain: '#4d7c0f', hullLight: '#a3e635', hullDark: '#1a2e05', turret: '#65a30d', turretTop: '#bef264', accent: '#ef4444' }, // Lv 71-80 Venom Olive
+    { hullMain: '#7f1d1d', hullLight: '#fb923c', hullDark: '#1f0404', turret: '#991b1b', turretTop: '#fde047', accent: '#ffffff' }, // Lv 81-90 Magma Guard
+    { hullMain: '#18181b', hullLight: '#f43f5e', hullDark: '#030712', turret: '#9f1239', turretTop: '#fde047', accent: '#ffffff' }  // Lv 91-100 Imperial Black
+  ];
+
+  /**
+   * Computes rich, progressively escalating battle parameters for Level 1 ~ 100!
+   */
+  function getLevelConfig(levelNum) {
+    const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(levelNum) || 1)));
+    const p = (lv - 1) / (MAX_LEVEL - 1); // 0.0 -> 1.0 across Lv 1..100
+    const campIdx = Math.min(CAMPAIGNS.length - 1, Math.floor((lv - 1) / 20));
+    const camp = CAMPAIGNS[campIdx];
+    const palIdx = Math.min(ENEMY_PALETTES.length - 1, Math.floor((lv - 1) / 10));
+    const enemyPalette = ENEMY_PALETTES[palIdx];
+
+    // Unit Roster unlocks progressively as levels rise (both sides get big exciting combined-arms!)
+    // Available classes: 'light' (미니차량), 'apc' (장갑차), 'tank' (전차), 'heli' (공격헬기), 'drone' (전투드론), 'heavy' (중화력전차)
+    const enemyRoster = ['light', 'apc'];
+    const allyRoster = ['light', 'apc'];
+
+    // Even from Level 1, helicopters join the battle so the war feels awesome right away!
+    enemyRoster.push('heli');
+    allyRoster.push('heli');
+
+    if (lv >= 4) { enemyRoster.push('tank'); allyRoster.push('tank'); }
+    if (lv >= 12) { enemyRoster.push('drone'); }
+    if (lv >= 15) { allyRoster.push('drone'); }
+    if (lv >= 28) { enemyRoster.push('heavy'); }
+    if (lv >= 35) { allyRoster.push('heavy'); }
+
+    // Army scale: Large, chaotic, exciting AI armies on BOTH sides!
+    // Enemy army cap grows faster than Ally army cap so Hero Tank + 10s MLRS are decisive!
+    const allyMaxUnits = Math.min(13, 7 + Math.floor(lv / 16));      // 7 -> 13 active AI allies
+    const enemyMaxUnits = Math.min(18, 7 + Math.floor(lv / 8.5));    // 7 -> 18 active AI enemies
+    const allySpawnInterval = Math.max(2.3, 3.6 - p * 1.1);
+    const enemySpawnInterval = Math.max(1.55, 3.5 - p * 1.9);
+
+    // Enemy AI intelligence & stats scale smoothly across 100 levels
+    const enemyAiSkill = 0.62 + p * 0.88;     // Aim precision, reaction, dodging
+    const enemyHpMult = 0.82 + p * 1.35;      // Tougher armor in late levels
+    const enemyDmgMult = 0.78 + p * 0.95;
+    const enemySpeedMult = 0.92 + p * 0.28;
+    const enemyFireRateMult = 0.86 + p * 0.55;
+
+    // HQ & Rival Ace Commander Tank stats
+    const allyHqHp = Math.round(160 + p * 140);
+    const enemyHqHp = Math.round(145 + p * 340); // Lv 1: 145 -> Lv 100: 485
+    const enemyAceHp = Math.round(20 + p * 46);  // Rival Enemy Commander Tank!
+    const enemyMlrsInterval = Math.max(11.5, 22 - p * 10.5);
+
+    const isBossLevel = (lv % 10 === 0);
+
+    return {
+      level: lv,
+      campaignId: camp.id,
+      biome: camp.biome,
+      groundTop: camp.groundTop,
+      groundMid: camp.groundMid,
+      groundBot: camp.groundBot,
+      swatch: camp.swatch,
+      hasRiver: camp.hasRiver,
+      obstacleSet: camp.obstacleSet,
+      enemyPalette,
+      enemyRoster,
+      allyRoster,
+      allyMaxUnits,
+      enemyMaxUnits: isBossLevel ? enemyMaxUnits + 2 : enemyMaxUnits,
+      allySpawnInterval,
+      enemySpawnInterval: isBossLevel ? enemySpawnInterval * 0.86 : enemySpawnInterval,
+      enemyAiSkill,
+      enemyHpMult: isBossLevel ? enemyHpMult * 1.12 : enemyHpMult,
+      enemyDmgMult,
+      enemySpeedMult,
+      enemyFireRateMult,
+      allyHqHp,
+      enemyHqHp: isBossLevel ? Math.round(enemyHqHp * 1.18) : enemyHqHp,
+      enemyAceHp: isBossLevel ? Math.round(enemyAceHp * 1.25) : enemyAceHp,
+      enemyMlrsInterval,
+      isBossLevel
+    };
+  }
+
   const DEFAULT_PROFILE = () => ({
     nickname: 'Commander',
     heroStyle: 'vanguard', // 'vanguard' | 'titan' | 'phantom'
-    difficulty: 'normal',  // 'normal' | 'veteran' | 'blitz'
-    unlockedTheater: 1,    // 1..6
-    stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+    unlockedLevel: 1,      // 1..100
+    stars: {},             // { [level]: 1..3 }
     bestSurvivalWave: 0,
     wins: 0,
     losses: 0
@@ -120,15 +176,19 @@ window.BattleStorage = (() => {
       const raw = localStorage.getItem(PROFILE_KEY);
       if (!raw) return DEFAULT_PROFILE();
       const d = JSON.parse(raw);
-      const stars = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+      const stars = {};
       if (d.stars && typeof d.stars === 'object') {
-        for (let i = 1; i <= 6; i++) stars[i] = Math.max(0, Math.min(3, Number(d.stars[i]) || 0));
+        Object.keys(d.stars).forEach((k) => {
+          const lv = Number(k);
+          if (lv >= 1 && lv <= MAX_LEVEL) {
+            stars[lv] = Math.max(0, Math.min(3, Number(d.stars[k]) || 0));
+          }
+        });
       }
       return {
         nickname: typeof d.nickname === 'string' && d.nickname.trim() ? d.nickname.slice(0, 10) : 'Commander',
         heroStyle: ['vanguard', 'titan', 'phantom'].includes(d.heroStyle) ? d.heroStyle : 'vanguard',
-        difficulty: ['normal', 'veteran', 'blitz'].includes(d.difficulty) ? d.difficulty : 'normal',
-        unlockedTheater: Math.max(1, Math.min(6, Number(d.unlockedTheater) || 1)),
+        unlockedLevel: Math.max(1, Math.min(MAX_LEVEL, Number(d.unlockedLevel) || 1)),
         stars,
         bestSurvivalWave: Math.max(0, Number(d.bestSurvivalWave) || 0),
         wins: Math.max(0, Number(d.wins) || 0),
@@ -146,15 +206,15 @@ window.BattleStorage = (() => {
 
   function getTotalStars(p) {
     let sum = 0;
-    for (let i = 1; i <= 6; i++) sum += (p.stars[i] || 0);
+    Object.values(p.stars || {}).forEach((v) => { sum += (Number(v) || 0); });
     return sum;
   }
 
-  function recordTheaterWin(p, theaterId, earnedStars) {
+  function recordLevelWin(p, levelNum, earnedStars) {
     p.wins += 1;
-    p.stars[theaterId] = Math.max(p.stars[theaterId] || 0, earnedStars);
-    if (theaterId < 6 && theaterId + 1 > p.unlockedTheater) {
-      p.unlockedTheater = theaterId + 1;
+    p.stars[levelNum] = Math.max(p.stars[levelNum] || 0, earnedStars);
+    if (levelNum < MAX_LEVEL && levelNum + 1 > p.unlockedLevel) {
+      p.unlockedLevel = levelNum + 1;
     }
     return saveProfile(p);
   }
@@ -169,14 +229,11 @@ window.BattleStorage = (() => {
     return saveProfile(p);
   }
 
-  function getTheater(id) {
-    return THEATERS[Math.max(0, Math.min(THEATERS.length - 1, (Number(id) || 1) - 1))];
-  }
-
   let svgSeq = 1;
-  function getRankBadgeSvg(totalStars) {
-    const gid = `bw2_rb_${svgSeq++}`;
-    const starCount = totalStars >= 18 ? 5 : totalStars >= 14 ? 4 : totalStars >= 10 ? 3 : totalStars >= 6 ? 2 : totalStars >= 2 ? 1 : 0;
+  function getRankBadgeSvg(unlockedLevel) {
+    const gid = `bw3_rb_${svgSeq++}`;
+    const lv = Math.max(1, Number(unlockedLevel) || 1);
+    const starCount = lv >= 95 ? 5 : lv >= 70 ? 4 : lv >= 45 ? 3 : lv >= 20 ? 2 : lv >= 5 ? 1 : 0;
     const bg1 = starCount >= 5 ? '#7f1d1d' : starCount >= 3 ? '#78350f' : '#1e3222';
     const bg2 = starCount >= 5 ? '#b45309' : starCount >= 3 ? '#b45309' : '#314b34';
     const border = starCount >= 3 ? '#fde047' : '#d9a944';
@@ -219,14 +276,16 @@ window.BattleStorage = (() => {
   }
 
   return {
-    THEATERS,
+    MAX_LEVEL,
+    CAMPAIGNS,
+    ENEMY_PALETTES,
+    getLevelConfig,
     loadProfile,
     saveProfile,
     getTotalStars,
-    recordTheaterWin,
+    recordLevelWin,
     recordLoss,
     recordSurvivalWave,
-    getTheater,
     getRankBadgeSvg
   };
 })();

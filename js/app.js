@@ -1,12 +1,13 @@
 /**
- * Battle World: Frontline Command — War Room Dashboard & Battlefield Controller
+ * Battle World: 100-Level All-Out World War — War Room & Battlefield Controller
  */
 (() => {
   const $ = (id) => document.getElementById(id);
   const t = (key, vars) => BattleI18N.t(key, vars);
 
   let profile = BattleStorage.loadProfile();
-  let selectedTheaterId = profile.unlockedTheater || 1;
+  let selectedLevel = profile.unlockedLevel || 1;
+  let activeCampaignId = Math.min(5, Math.floor((selectedLevel - 1) / 20) + 1);
   let activeScreen = 'screen-main';
   let engine = null;
   let bannerTimer = null;
@@ -14,7 +15,7 @@
   let celebrationRaf = null;
   let lastMatchConfig = null;
 
-  // ==================== SCREEN NAVIGATION & TOASTS ====================
+  // ==================== NAVIGATION & TOASTS ====================
   function showScreen(screenId) {
     activeScreen = screenId;
     document.querySelectorAll('.screen').forEach((el) => {
@@ -68,6 +69,11 @@
     });
   }
 
+  function renderStarsText(count) {
+    const c = Math.max(0, Math.min(3, Number(count) || 0));
+    return '★'.repeat(c) + '☆'.repeat(3 - c);
+  }
+
   // ==================== LOCALIZATION ====================
   function applyI18n() {
     document.title = t('pageTitle');
@@ -87,82 +93,98 @@
     refreshWarRoomUI();
   }
 
-  // ==================== WAR ROOM MAIN UI ====================
-  function getDiffLabel(diff) {
-    if (diff === 'veteran') return t('diffVeteran');
-    if (diff === 'blitz') return t('diffBlitz');
-    return t('diffNormal');
-  }
-
-  function renderStarsText(count) {
-    const c = Math.max(0, Math.min(3, Number(count) || 0));
-    return '★'.repeat(c) + '☆'.repeat(3 - c);
-  }
-
+  // ==================== 100-LEVEL WAR ROOM UI ====================
   function refreshWarRoomUI() {
     const totalStars = BattleStorage.getTotalStars(profile);
-    $('main-rank-badge').innerHTML = BattleStorage.getRankBadgeSvg(totalStars);
-    $('main-stars-text').textContent = t('starsFmt', { cur: totalStars, max: 18 });
+    $('main-rank-badge').innerHTML = BattleStorage.getRankBadgeSvg(profile.unlockedLevel);
+    $('main-stars-text').textContent = t('starsFmt', { cur: totalStars });
     $('main-record-text').textContent = t('recordFmt', { w: profile.wins, l: profile.losses });
     $('survival-best-chip').textContent = t('survivalBest', { n: profile.bestSurvivalWave });
 
-    // Render 6 Theater Cards
-    const grid = $('theater-list');
-    grid.innerHTML = '';
-    BattleStorage.THEATERS.forEach((th) => {
-      const unlocked = th.id <= profile.unlockedTheater;
-      const stars = profile.stars[th.id] || 0;
-      const txt = BattleI18N.getTheaterText(th.id);
+    // 1. Render 5 Campaign Tabs (Lv 1–20 .. 81–100)
+    const tabBar = $('campaign-tabs');
+    tabBar.innerHTML = '';
+    BattleStorage.CAMPAIGNS.forEach((c) => {
+      const cTxt = BattleI18N.getCampaignText(c.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'camp-tab' + (c.id === activeCampaignId ? ' active' : '');
+      btn.innerHTML = `<span class="camp-dot" style="background:${c.swatch}"></span><span>${cTxt.short}</span>`;
+      btn.addEventListener('click', () => {
+        BattleAudio.init();
+        BattleAudio.click();
+        activeCampaignId = c.id;
+        // Auto-highlight highest unlocked level in this campaign if available
+        if (selectedLevel < c.minLv || selectedLevel > c.maxLv) {
+          selectedLevel = Math.min(c.maxLv, Math.max(c.minLv, Math.min(profile.unlockedLevel, c.maxLv)));
+          if (selectedLevel > profile.unlockedLevel) selectedLevel = c.minLv;
+        }
+        refreshWarRoomUI();
+      });
+      tabBar.appendChild(btn);
+    });
 
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'theater-card' + (th.id === selectedTheaterId ? ' selected' : '') + (!unlocked ? ' locked' : '');
-      card.setAttribute('role', 'option');
-      card.setAttribute('aria-selected', th.id === selectedTheaterId ? 'true' : 'false');
-      card.innerHTML = `
-        <div class="tc-top">
-          <span class="tc-num">${unlocked ? `0${th.id}` : `🔒 0${th.id}`}</span>
-          <span class="tc-stars">${renderStarsText(stars)}</span>
-        </div>
-        <div class="tc-name">${txt.name}</div>
-        <div class="tc-biome-row">
-          <span>${txt.terrain}</span>
-          <span class="tc-swatch" style="background:${th.swatch}"></span>
-        </div>
+    // 2. Render 20 Level Tiles inside Active Campaign
+    const camp = BattleStorage.CAMPAIGNS[activeCampaignId - 1] || BattleStorage.CAMPAIGNS[0];
+    const grid = $('level-grid');
+    grid.innerHTML = '';
+    for (let lv = camp.minLv; lv <= camp.maxLv; lv++) {
+      const unlocked = lv <= profile.unlockedLevel;
+      const stars = profile.stars[lv] || 0;
+      const isBoss = (lv % 10 === 0);
+
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'level-tile'
+        + (lv === selectedLevel ? ' selected' : '')
+        + (isBoss ? ' boss' : '')
+        + (!unlocked ? ' locked' : '');
+      tile.innerHTML = `
+        <span class="lt-num">${isBoss ? '👑' : ''}${lv}</span>
+        <span class="lt-stars">${unlocked ? renderStarsText(stars) : '🔒'}</span>
       `;
-      card.addEventListener('click', () => {
+      tile.addEventListener('click', () => {
         BattleAudio.init();
         if (!unlocked) {
           BattleAudio.click();
-          showToast(t('toastLockedTheater'), 'warn');
+          showToast(t('toastLockedLevel'), 'warn');
           return;
         }
         BattleAudio.selectUnit();
-        selectedTheaterId = th.id;
+        selectedLevel = lv;
         refreshWarRoomUI();
       });
-      grid.appendChild(card);
-    });
+      grid.appendChild(tile);
+    }
 
-    // Update Selected Theater Intel Briefing
-    const th = BattleStorage.getTheater(selectedTheaterId);
-    const thTxt = BattleI18N.getTheaterText(selectedTheaterId);
-    $('brief-badge').textContent = t('theaterTag', { id: th.id });
-    $('brief-title').textContent = thTxt.name;
-    $('brief-stars').textContent = renderStarsText(profile.stars[th.id] || 0);
-    $('brief-desc').textContent = thTxt.desc;
-    $('brief-terrain').textContent = thTxt.terrain;
-    $('brief-hq').textContent = t('hqChip', { hp: th.enemyHqHp });
-    $('brief-doctrine').textContent = thTxt.doctrine;
+    // 3. Update Selected Level Intel Briefing
+    const lvCfg = BattleStorage.getLevelConfig(selectedLevel);
+    const campTxt = BattleI18N.getCampaignText(lvCfg.campaignId);
+    $('brief-badge').textContent = lvCfg.isBossLevel
+      ? t('bossTag', { lv: lvCfg.level })
+      : t('levelTag', { lv: lvCfg.level });
+    $('brief-title').textContent = `${campTxt.name} · ${campTxt.terrain}`;
+    $('brief-stars').textContent = renderStarsText(profile.stars[lvCfg.level] || 0);
+    $('brief-hq').textContent = t('hqChip', { hp: lvCfg.enemyHqHp });
+    $('brief-army').textContent = t('armyChip', { ally: lvCfg.allyMaxUnits + 1, enemy: lvCfg.enemyMaxUnits + 1 });
+    $('brief-ace').textContent = t('aceChip', { hp: lvCfg.enemyAceHp });
+
+    const rosterBox = $('brief-roster');
+    rosterBox.innerHTML = '';
+    lvCfg.enemyRoster.forEach((uType) => {
+      const chip = document.createElement('span');
+      chip.className = 'roster-chip';
+      chip.textContent = BattleI18N.getUnitLabel(uType);
+      rosterBox.appendChild(chip);
+    });
 
     // Update Deploy Button Sub-Label
     $('deploy-sub-label').textContent = t('deploySubFmt', {
-      id: th.id,
-      name: thTxt.name,
-      diff: getDiffLabel(profile.difficulty)
+      lv: lvCfg.level,
+      camp: campTxt.name
     });
 
-    // Update Selected Tank Hangar UI
+    // 4. Update Selected Commander Tank Hangar
     const style = profile.heroStyle || 'vanguard';
     const spec = BattleVehicles.getHeroSpec(style);
     const nameKey = style === 'titan' ? 'tankTitanName' : style === 'phantom' ? 'tankPhantomName' : 'tankVanguardName';
@@ -176,11 +198,7 @@
     document.querySelectorAll('.tank-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.hero === style);
     });
-    document.querySelectorAll('.diff-btn').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.diff === profile.difficulty);
-    });
 
-    // Render crisp mini tank portraits in the 3 selector tabs
     BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-vanguard'), 'vanguard', 0.62);
     BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-titan'), 'titan', 0.62);
     BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-phantom'), 'phantom', 0.62);
@@ -195,10 +213,7 @@
     if (hangarRaf) return;
     let prev = performance.now();
     const tick = (now) => {
-      if (activeScreen !== 'screen-main') {
-        hangarRaf = null;
-        return;
-      }
+      if (activeScreen !== 'screen-main') { hangarRaf = null; return; }
       const dt = Math.min(0.05, (now - prev) / 1000);
       prev = now;
       drawHangarPreview(now, dt);
@@ -208,32 +223,22 @@
   }
 
   function stopHangarAnimation() {
-    if (hangarRaf) {
-      cancelAnimationFrame(hangarRaf);
-      hangarRaf = null;
-    }
+    if (hangarRaf) { cancelAnimationFrame(hangarRaf); hangarRaf = null; }
   }
 
   function drawHangarPreview(now, dt) {
     const cv = $('hangar-preview-canvas');
     if (!cv) return;
     const ctx = cv.getContext('2d');
-    const W = cv.width;
-    const H = cv.height;
+    const W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H);
 
-    // Tactical Hangar Blueprint Grid & Rotating Turntable Ring
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.08)';
     ctx.lineWidth = 1;
-    for (let x = 24; x < W; x += 24) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    }
-    for (let y = 24; y < H; y += 24) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
+    for (let x = 24; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 24; y < H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
 
-    const cx = W * 0.56;
-    const cy = H * 0.48;
+    const cx = W * 0.56, cy = H * 0.48;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.25)';
@@ -244,53 +249,35 @@
     ctx.setLineDash([]);
     ctx.restore();
 
-    // Periodic test fire animation on selected Hero Tank!
     const style = profile.heroStyle || 'vanguard';
-    const aimOsc = Math.PI * 0.5 + Math.sin(now * 0.0014) * 0.35; // Sweeps smoothly toward the right
+    const aimOsc = Math.PI * 0.5 + Math.sin(now * 0.0014) * 0.35;
     hangarShotTimer += dt;
     if (hangarRecoil > 0) hangarRecoil = Math.max(0, hangarRecoil - dt * 3.2);
     if (hangarShotTimer > 2.2) {
       hangarShotTimer = 0;
       hangarRecoil = 1.0;
-      const ux = Math.sin(aimOsc);
-      const uy = -Math.cos(aimOsc);
+      const ux = Math.sin(aimOsc), uy = -Math.cos(aimOsc);
       if (style === 'phantom') {
-        const px = -uy * 6;
-        const py = ux * 6;
+        const px = -uy * 6, py = ux * 6;
         [-1, 1].forEach((side) => {
           hangarShells.push({ x: cx + ux * 42 + px * side, y: cy + uy * 42 + py * side, vx: ux * 230, vy: uy * 230, kind: 'phantom', team: 'ally' });
         });
       } else {
-        hangarShells.push({
-          x: cx + ux * 46, y: cy + uy * 46, vx: ux * 210, vy: uy * 210,
-          kind: 'shell', team: 'ally', isSplash: style === 'titan'
-        });
+        hangarShells.push({ x: cx + ux * 46, y: cy + uy * 46, vx: ux * 210, vy: uy * 210, kind: 'shell', team: 'ally', isSplash: style === 'titan' });
       }
     }
 
     for (let i = hangarShells.length - 1; i >= 0; i--) {
       const s = hangarShells[i];
-      s.x += s.vx * dt;
-      s.y += s.vy * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt;
       BattleVehicles.drawProjectile(ctx, s);
-      if (s.x < -20 || s.x > W + 20 || s.y < -20 || s.y > H + 20) {
-        hangarShells.splice(i, 1);
-      }
+      if (s.x < -20 || s.x > W + 20 || s.y < -20 || s.y > H + 20) hangarShells.splice(i, 1);
     }
 
-    // Draw live animated Commander Tank facing right-ish on turntable
     BattleVehicles.drawVehicle(ctx, cx, cy, {
-      unitType: 'tank',
-      team: 'ally',
-      isHeroTank: true,
-      heroStyle: style,
-      scale: 1.32,
-      walkPhase: now * 0.004,
-      heading: Math.PI * 0.5,
-      turretWorldAngle: aimOsc,
-      recoil: hangarRecoil,
-      hasWeaponReady: hangarShotTimer > 1.7,
-      showHud: false
+      unitType: 'tank', team: 'ally', isHeroTank: true, heroStyle: style,
+      scale: 1.32, walkPhase: now * 0.004, heading: Math.PI * 0.5,
+      turretWorldAngle: aimOsc, recoil: hangarRecoil, hasWeaponReady: hangarShotTimer > 1.7, showHud: false
     });
   }
 
@@ -307,21 +294,18 @@
     return true;
   }
 
-  function launchBattle(mode, theaterId) {
+  function launchBattle(mode, levelNum) {
     if (!ensureCallsign()) return;
     BattleAudio.init();
-    lastMatchConfig = { mode, theaterId };
+    lastMatchConfig = { mode, levelNum };
 
     $('modal-result').classList.add('hidden');
     showScreen('screen-game');
 
     if (mode === 'campaign') {
-      const thTxt = BattleI18N.getTheaterText(theaterId);
-      $('hud-theater-title').textContent = t('hudCampaignTitle', {
-        id: theaterId,
-        name: thTxt.name,
-        diff: getDiffLabel(profile.difficulty)
-      });
+      const cfg = BattleStorage.getLevelConfig(levelNum);
+      const campTxt = BattleI18N.getCampaignText(cfg.campaignId);
+      $('hud-theater-title').textContent = t('hudCampaignTitle', { lv: levelNum, camp: campTxt.name });
     } else {
       $('hud-theater-title').textContent = t('hudSurvivalTitle', { wave: 1 });
     }
@@ -335,41 +319,49 @@
       });
     }
 
-    if (mode === 'campaign') {
-      engine.startCampaign(theaterId, profile.heroStyle, profile.difficulty);
-    } else {
-      engine.startSurvival(profile.heroStyle, profile.difficulty);
-    }
+    if (mode === 'campaign') engine.startCampaign(levelNum, profile.heroStyle);
+    else engine.startSurvival(profile.heroStyle);
   }
 
   function handleHudUpdate(h) {
-    // Timer or Wave pill
     if (h.mode === 'survival') {
-      $('hud-timer-text').textContent = `WAVE ${h.wave}`;
       $('hud-theater-title').textContent = t('hudSurvivalTitle', { wave: h.wave });
-    } else {
-      const sec = Math.ceil(h.timeLeft);
-      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-      const ss = String(sec % 60).padStart(2, '0');
-      $('hud-timer-text').textContent = `${mm}:${ss}`;
     }
 
-    // Dual HQ bars
+    $('hud-forces-text').textContent = t('hudForcesFmt', { a: h.allyAlive, e: h.enemyAlive });
+    $('hud-kill-counter').textContent = `💀 ${h.kills}`;
+
+    // Dual Base Integrity Bars
     $('hud-ally-hq-val').textContent = `${h.allyHqPct}%`;
     $('hud-ally-hq-fill').style.width = `${h.allyHqPct}%`;
     $('hud-enemy-hq-val').textContent = h.mode === 'survival' ? '∞' : `${h.enemyHqPct}%`;
     $('hud-enemy-hq-fill').style.width = `${h.enemyHqPct}%`;
 
-    // Flag Dots A / B / C
-    h.flags.forEach((owner, idx) => {
-      const dot = $(`hud-flag-${idx}`);
-      if (dot) dot.className = `flag-dot ${owner}`;
-    });
+    // 10-Second Auto-Charging MLRS Hero Button
+    const mlrsBtn = $('btn-cmd-mlrs');
+    const mlrsFill = $('mlrs-charge-fill');
+    const mlrsTxt = $('mlrs-btn-text');
+    const pct = Math.min(100, (h.mlrsCharge / h.mlrsMax) * 100);
+    const ready = h.mlrsCharge >= h.mlrsMax;
+    mlrsFill.style.width = `${pct}%`;
+    mlrsBtn.classList.toggle('ready', ready && !h.mlrsArmed);
+    mlrsBtn.classList.toggle('armed', Boolean(h.mlrsArmed));
+    if (h.mlrsArmed) {
+      mlrsTxt.textContent = t('mlrsArmed');
+    } else if (ready) {
+      mlrsTxt.textContent = t('mlrsReady');
+    } else {
+      const rem = Math.max(0.1, h.mlrsMax - h.mlrsCharge).toFixed(1);
+      mlrsTxt.textContent = t('mlrsCharging', { sec: rem });
+    }
 
-    // War Funds & Income Rate
-    $('hud-funds-val').textContent = String(h.funds);
-    $('hud-income-rate').textContent = `+${h.incomeRate}/s`;
-    $('hud-funds-fill').style.width = `${Math.min(100, (h.funds / h.maxFunds) * 100)}%`;
+    // Allied Surge Reinforcement Wave Bar
+    const surgeBtn = $('btn-cmd-surge');
+    const surgeFill = $('surge-fill');
+    const surgeTxt = $('surge-btn-text');
+    surgeFill.style.width = `${h.surge}%`;
+    surgeBtn.classList.toggle('ready', h.surge >= 100);
+    surgeTxt.textContent = h.surge >= 100 ? t('surgeReady') : t('surgeCharging', { pct: h.surge });
 
     // Turbo Dash Button
     const dashBtn = $('btn-cmd-dash');
@@ -382,33 +374,23 @@
       dashLbl.textContent = t('dashReady');
     }
 
-    // Deploy Deck Cards affordability & MLRS state
-    const costs = BattleEngine.UNIT_COSTS;
-    $('btn-deploy-light').classList.toggle('disabled-cost', h.funds < costs.light);
-    $('btn-deploy-apc').classList.toggle('disabled-cost', h.funds < costs.apc);
-    $('btn-deploy-tank').classList.toggle('disabled-cost', h.funds < costs.tank);
-
-    const mlrsBtn = $('btn-deploy-mlrs');
-    const mlrsStatus = $('mlrs-deck-status');
-    mlrsBtn.classList.toggle('armed', Boolean(h.mlrsArmed));
-    mlrsBtn.classList.toggle('disabled-cost', !h.mlrsArmed && (h.mlrsCd > 0 || h.funds < costs.mlrs));
-    if (h.mlrsArmed) {
-      mlrsStatus.textContent = t('mlrsArmedBtn');
-    } else if (h.mlrsCd > 0.05) {
-      mlrsStatus.textContent = t('mlrsCoolBtn', { sec: Math.ceil(h.mlrsCd) });
-    } else {
-      mlrsStatus.textContent = `⚡ ${costs.mlrs}`;
-    }
+    // Auto-Fire Toggle Button
+    const afBtn = $('btn-cmd-autofire');
+    afBtn.classList.toggle('active', Boolean(h.autoFire));
+    $('autofire-btn-label').textContent = h.autoFire ? t('autoFireOn') : t('autoFireOff');
   }
 
   function handleMatchEnd(res) {
     let showGrandVictory = false;
     if (res.mode === 'campaign') {
       if (res.won) {
-        const wasLocked6 = (profile.stars[6] || 0) === 0;
-        profile = BattleStorage.recordTheaterWin(profile, res.theaterId, res.stars);
-        if (res.theaterId < 6) selectedTheaterId = res.theaterId + 1;
-        if (res.theaterId === 6 && wasLocked6) showGrandVictory = true;
+        const wasFirst100 = (profile.stars[100] || 0) === 0;
+        profile = BattleStorage.recordLevelWin(profile, res.level, res.stars);
+        if (res.level < BattleStorage.MAX_LEVEL) {
+          selectedLevel = res.level + 1;
+          activeCampaignId = Math.min(5, Math.floor((selectedLevel - 1) / 20) + 1);
+        }
+        if (res.level === BattleStorage.MAX_LEVEL && wasFirst100) showGrandVictory = true;
       } else {
         profile = BattleStorage.recordLoss(profile);
       }
@@ -418,16 +400,17 @@
 
     if (showGrandVictory) {
       BattleAudio.grandChampion();
-      $('champion-emblem').innerHTML = BattleStorage.getRankBadgeSvg(BattleStorage.getTotalStars(profile));
+      $('champion-emblem').innerHTML = BattleStorage.getRankBadgeSvg(100);
       $('champion-desc').textContent = t('champDesc', { nick: profile.nickname });
       showScreen('screen-champion');
       return;
     }
 
-    // Populate Result Modal
     const isSurv = res.mode === 'survival';
     $('result-icon').textContent = isSurv ? '🔥' : (res.won ? '🏆' : '💥');
-    $('result-tag').textContent = isSurv ? t('resSurvTag') : (res.won ? t('resWinTag') : t('resLoseTag'));
+    $('result-tag').textContent = isSurv
+      ? t('resSurvTag')
+      : (res.won ? t('resWinTag', { lv: res.level }) : t('resLoseTag'));
 
     const titleEl = $('result-title');
     titleEl.className = 'result-title ' + (isSurv ? 'draw' : (res.won ? 'win' : 'lose'));
@@ -438,35 +421,32 @@
     $('result-stars').textContent = isSurv ? `WAVE ${res.wave}` : renderStarsText(res.stars);
     $('result-desc').textContent = isSurv
       ? t('resSurvDesc', { wave: res.wave })
-      : (res.won
-        ? (res.reason === 'time_up' ? t('resWinTimeDesc') : t('resWinDesc'))
-        : t('resLoseDesc'));
+      : (res.won ? t('resWinDesc', { lv: res.level }) : t('resLoseDesc'));
 
     $('result-stats').innerHTML = `
       <div class="res-stat-cell"><small>${t('statKills')}</small><strong>${res.kills}</strong></div>
-      <div class="res-stat-cell"><small>${t('statFlags')}</small><strong>${res.flags}/3</strong></div>
+      <div class="res-stat-cell"><small>${t('statMlrs')}</small><strong>${res.mlrsStrikesUsed}</strong></div>
       <div class="res-stat-cell"><small>${t('statHqLeft')}</small><strong>${res.allyHqPct}%</strong></div>
     `;
 
     const actions = $('result-actions');
     actions.innerHTML = '';
 
-    if (res.mode === 'campaign' && res.won && res.theaterId < 6) {
-      const nextTxt = BattleI18N.getTheaterText(res.theaterId + 1);
+    if (res.mode === 'campaign' && res.won && res.level < BattleStorage.MAX_LEVEL) {
       const nextBtn = document.createElement('button');
       nextBtn.className = 'btn-deploy-primary';
       nextBtn.style.justifyContent = 'center';
-      nextBtn.textContent = t('btnNextTheater', { name: nextTxt.name });
-      nextBtn.addEventListener('click', () => launchBattle('campaign', res.theaterId + 1));
+      nextBtn.textContent = t('btnNextLevel', { lv: res.level + 1 });
+      nextBtn.addEventListener('click', () => launchBattle('campaign', res.level + 1));
       actions.appendChild(nextBtn);
     }
 
     const retryBtn = document.createElement('button');
-    retryBtn.className = res.won && res.theaterId < 6 ? 'btn-soft-dark' : 'btn-deploy-primary';
+    retryBtn.className = (res.won && res.level < BattleStorage.MAX_LEVEL) ? 'btn-soft-dark' : 'btn-deploy-primary';
     retryBtn.style.justifyContent = 'center';
     retryBtn.textContent = t('btnRetry');
     retryBtn.addEventListener('click', () => {
-      if (lastMatchConfig) launchBattle(lastMatchConfig.mode, lastMatchConfig.theaterId);
+      if (lastMatchConfig) launchBattle(lastMatchConfig.mode, lastMatchConfig.levelNum);
     });
     actions.appendChild(retryBtn);
 
@@ -488,46 +468,32 @@
     if (!cv) return;
     const ctx = cv.getContext('2d');
     const embers = Array.from({ length: 28 }, () => ({
-      x: Math.random(),
-      y: Math.random(),
+      x: Math.random(), y: Math.random(),
       vy: 0.00018 + Math.random() * 0.00035,
       vx: (Math.random() - 0.5) * 0.00015,
-      r: 1 + Math.random() * 2.2,
-      a: 0.2 + Math.random() * 0.45
+      r: 1 + Math.random() * 2.2, a: 0.2 + Math.random() * 0.45
     }));
 
-    function resize() {
-      cv.width = window.innerWidth;
-      cv.height = window.innerHeight;
-    }
+    function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
     resize();
     window.addEventListener('resize', resize);
 
     function frame(now) {
-      const W = cv.width;
-      const H = cv.height;
+      const W = cv.width, H = cv.height;
       ctx.clearRect(0, 0, W, H);
-
-      // Subtle radar sweep in top-right corner
-      const rx = W * 0.85;
-      const ry = H * 0.2;
-      const rad = Math.min(W, H) * 0.28;
+      const rx = W * 0.85, ry = H * 0.2, rad = Math.min(W, H) * 0.28;
       ctx.save();
       ctx.translate(rx, ry);
       ctx.strokeStyle = 'rgba(74, 222, 128, 0.06)';
       ctx.lineWidth = 1;
-      [0.35, 0.68, 1.0].forEach((m) => {
-        ctx.beginPath(); ctx.arc(0, 0, rad * m, 0, Math.PI * 2); ctx.stroke();
-      });
+      [0.35, 0.68, 1.0].forEach((m) => { ctx.beginPath(); ctx.arc(0, 0, rad * m, 0, Math.PI * 2); ctx.stroke(); });
       const ang = (now * 0.0006) % (Math.PI * 2);
       ctx.strokeStyle = 'rgba(74, 222, 128, 0.12)';
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad); ctx.stroke();
       ctx.restore();
 
-      // Floating warm tactical sparks
       embers.forEach((e) => {
-        e.y -= e.vy;
-        e.x += e.vx;
+        e.y -= e.vy; e.x += e.vx;
         if (e.y < -0.02) { e.y = 1.02; e.x = Math.random(); }
         ctx.fillStyle = `rgba(250, 204, 21, ${e.a})`;
         ctx.beginPath(); ctx.arc(e.x * W, e.y * H, e.r, 0, Math.PI * 2); ctx.fill();
@@ -577,34 +543,25 @@
   }
 
   function stopCelebration() {
-    if (celebrationRaf) {
-      cancelAnimationFrame(celebrationRaf);
-      celebrationRaf = null;
-    }
+    if (celebrationRaf) { cancelAnimationFrame(celebrationRaf); celebrationRaf = null; }
   }
 
-  // ==================== WIRE UP EVENT LISTENERS ====================
+  // ==================== WIRE UP EVENTS ====================
   function initEvents() {
     $('input-player-id').value = profile.nickname || 'Commander';
     $('input-player-id').addEventListener('change', () => {
       const val = ($('input-player-id').value || '').trim();
-      if (val) {
-        profile.nickname = val.slice(0, 10);
-        BattleStorage.saveProfile(profile);
-      }
+      if (val) { profile.nickname = val.slice(0, 10); BattleStorage.saveProfile(profile); }
     });
 
-    // Language Switcher
     document.querySelectorAll('.lang-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        BattleAudio.init();
-        BattleAudio.click();
+        BattleAudio.init(); BattleAudio.click();
         BattleI18N.setLang(btn.dataset.lang, true);
         applyI18n();
       });
     });
 
-    // Sound Toggles
     ['btn-sound-main', 'btn-sound-game'].forEach((id) => {
       $(id).addEventListener('click', () => {
         BattleAudio.toggle();
@@ -613,7 +570,6 @@
       });
     });
 
-    // Field Manual Modal
     $('btn-menu-guide').addEventListener('click', () => {
       BattleAudio.init(); BattleAudio.click();
       $('modal-guide').classList.remove('hidden');
@@ -625,33 +581,18 @@
       });
     });
 
-    // 3 Hero Commander Tank Selector Tabs
     document.querySelectorAll('.tank-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
-        BattleAudio.init();
-        BattleAudio.selectUnit();
+        BattleAudio.init(); BattleAudio.selectUnit();
         profile.heroStyle = btn.dataset.hero;
         BattleStorage.saveProfile(profile);
         refreshWarRoomUI();
       });
     });
 
-    // Difficulty Selector
-    document.querySelectorAll('.diff-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        BattleAudio.init();
-        BattleAudio.click();
-        profile.difficulty = btn.dataset.diff;
-        BattleStorage.saveProfile(profile);
-        refreshWarRoomUI();
-      });
-    });
+    $('btn-deploy-campaign').addEventListener('click', () => launchBattle('campaign', selectedLevel));
+    $('btn-deploy-survival').addEventListener('click', () => launchBattle('survival', 35));
 
-    // Deploy Campaign & Endless Survival Buttons
-    $('btn-deploy-campaign').addEventListener('click', () => launchBattle('campaign', selectedTheaterId));
-    $('btn-deploy-survival').addEventListener('click', () => launchBattle('survival', 4));
-
-    // Battlefield Retreat Button
     $('btn-game-exit').addEventListener('click', () => {
       if (engine && engine.running && !engine.ended) {
         if (!window.confirm(t('confirmRetreat'))) return;
@@ -660,21 +601,18 @@
       showScreen('screen-main');
     });
 
-    // Bottom Tactical Command Deck Buttons
-    $('btn-deploy-light').addEventListener('click', () => engine && engine.deployUnit('light'));
-    $('btn-deploy-apc').addEventListener('click', () => engine && engine.deployUnit('apc'));
-    $('btn-deploy-tank').addEventListener('click', () => engine && engine.deployUnit('tank'));
-    $('btn-deploy-mlrs').addEventListener('click', () => engine && engine.toggleMlrsArm());
+    // Bottom Action Deck
+    $('btn-cmd-mlrs').addEventListener('click', () => engine && engine.toggleMlrsArm());
+    $('btn-cmd-surge').addEventListener('click', () => engine && engine.triggerSurge());
     $('btn-cmd-dash').addEventListener('click', () => engine && engine.triggerDash());
+    $('btn-cmd-autofire').addEventListener('click', () => engine && engine.toggleAutoFire());
 
-    // Champion Home
     $('btn-champion-home').addEventListener('click', () => {
       BattleAudio.click();
       showScreen('screen-main');
     });
   }
 
-  // Boot!
   initBackgroundCanvas();
   initEvents();
   syncSoundButtons();

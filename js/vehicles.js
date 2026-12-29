@@ -4,21 +4,28 @@
  * ZERO humans anywhere! Animated wheels & caterpillar treads (wheel-less fixed MLRS battery).
  */
 window.BattleVehicles = (() => {
-  const UNIT_TYPES = ['light', 'apc', 'tank', 'mlrs'];
+  const UNIT_TYPES = ['light', 'apc', 'tank', 'heli', 'drone', 'heavy', 'mlrs'];
   const OBSTACLE_TYPES = ['sandbag_wall', 'bunker', 'hedgehog', 'ammo_crates', 'stone_ruin'];
 
   const UNIT_SCALE = {
-    light: 0.78,
-    apc:   0.86,
-    tank:  0.94,
+    light: 0.68,
+    apc:   0.78,
+    tank:  0.86,
+    heli:  0.90,
+    drone: 0.78,
+    heavy: 0.96,
     mlrs:  0.96
   };
-  const HERO_TANK_SCALE = 1.02;
+  const HERO_TANK_SCALE = 1.04;
+  const ENEMY_ACE_SCALE = 1.04;
 
   const UNIT_RADIUS = {
-    light: 16,
-    apc:   18,
-    tank:  20,
+    light: 14,
+    apc:   16,
+    tank:  18,
+    heli:  17,
+    drone: 14,
+    heavy: 21,
     mlrs:  22
   };
   const HERO_TANK_RADIUS = 21;
@@ -860,6 +867,271 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
+  // ==================== 5. ATTACK GUNSHIP HELICOPTER (무인 공격 헬리콥터) ====================
+  function drawHelicopter(ctx, pal, recoil, now = Date.now()) {
+    // Sleek unmanned military gunship fuselage (ZERO humans!)
+    const bodyGrad = ctx.createLinearGradient(-10, -24, 10, 26);
+    bodyGrad.addColorStop(0, pal.hullLight);
+    bodyGrad.addColorStop(0.5, pal.hullMain);
+    bodyGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+
+    // Swept stubby weapon wings (left & right rocket pods)
+    ctx.fillStyle = pal.hullDark;
+    roundedRectPath(ctx, -20, -4, 40, 8, 3);
+    ctx.fill(); ctx.stroke();
+
+    // Twin wingtip rocket pods
+    [-16.5, 16.5].forEach((wx) => {
+      ctx.fillStyle = '#334155';
+      roundedRectPath(ctx, wx - 3.2, -9.5, 6.4, 15, 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = pal.accent;
+      ctx.fillRect(wx - 2.2, -9.5, 4.4, 3);
+    });
+
+    // Tail boom & tail stabilizer fin
+    ctx.fillStyle = pal.hullMain;
+    ctx.beginPath();
+    ctx.moveTo(-4, 10); ctx.lineTo(4, 10); ctx.lineTo(2.4, 29); ctx.lineTo(-2.4, 29);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = pal.accent;
+    roundedRectPath(ctx, -9, 24, 18, 3.6, 1.5);
+    ctx.fill();
+
+    // Main gunship hull nose-to-aft
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, -25);
+    ctx.lineTo(7.5, -13);
+    ctx.lineTo(8.5, 5);
+    ctx.lineTo(5, 13);
+    ctx.lineTo(-5, 13);
+    ctx.lineTo(-8.5, 5);
+    ctx.lineTo(-7.5, -13);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Sealed armored optic sensor canopy (ZERO human pilot!)
+    ctx.fillStyle = pal.visor;
+    ctx.beginPath();
+    ctx.moveTo(0, -21); ctx.lineTo(5, -12); ctx.lineTo(4, -5); ctx.lineTo(-4, -5); ctx.lineTo(-5, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = pal.visorGlow;
+    ctx.fillRect(-3, -15, 6, 2.2);
+
+    // Nose chin rotary autocannon
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-1.5, -31 + recoil * 3, 3, 9);
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, 0, -33, 9 * recoil, '#ffffff', '#facc15');
+    }
+
+    // High-speed spinning 4-blade main rotor disc!
+    ctx.save();
+    ctx.translate(0, -1);
+    const spin = now * 0.028;
+    // Translucent rotor blur disc
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
+    ctx.strokeStyle = 'rgba(226, 232, 240, 0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.rotate(spin);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-26, -1.8, 52, 3.6);
+    ctx.fillRect(-1.8, -26, 3.6, 52);
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(-26, -1.6, 4.5, 3.2);
+    ctx.fillRect(21.5, -1.6, 4.5, 3.2);
+    ctx.fillRect(-1.6, -26, 3.2, 4.5);
+    ctx.fillRect(-1.6, 21.5, 3.2, 4.5);
+
+    // Rotor hub cap
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  // ==================== 6. STEALTH COMBAT DRONE (무인 전투 드론 UAV) ====================
+  function drawCombatDrone(ctx, pal, recoil, now = Date.now()) {
+    // Glowing jet afterburner exhaust
+    const flick = 0.75 + Math.sin(now * 0.05) * 0.25;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(-3.5, 13); ctx.lineTo(3.5, 13); ctx.lineTo(0, 22 * flick); ctx.closePath();
+    ctx.fill();
+
+    // Swept stealth delta-wing body
+    const wingGrad = ctx.createLinearGradient(-22, -16, 22, 16);
+    wingGrad.addColorStop(0, pal.hullLight);
+    wingGrad.addColorStop(0.5, pal.hullMain);
+    wingGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = wingGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -21);
+    ctx.lineTo(22, 9);
+    ctx.lineTo(15, 14);
+    ctx.lineTo(5, 9);
+    ctx.lineTo(3, 14);
+    ctx.lineTo(-3, 14);
+    ctx.lineTo(-5, 9);
+    ctx.lineTo(-15, 14);
+    ctx.lineTo(-22, 9);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Wing accent stripes
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-14, 4); ctx.lineTo(-6, -4);
+    ctx.moveTo(14, 4); ctx.lineTo(6, -4);
+    ctx.stroke();
+
+    // Central sensor eye
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(0, -6, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pal.visorGlow;
+    ctx.beginPath(); ctx.arc(0, -6, 1.8, 0, Math.PI * 2); ctx.fill();
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, -9, -4, 7 * recoil, '#ffffff', '#38bdf8');
+      drawMuzzleFlash(ctx,  9, -4, 7 * recoil, '#ffffff', '#38bdf8');
+    }
+  }
+
+  // ==================== 7. HEAVY SIEGE TWIN-CANNON TANK (중화력 쌍포 전차) ====================
+  function drawHeavySiegeTank(ctx, pal, phase, localAim, recoil, isReady) {
+    drawTankTrack(ctx, -21, 0, 12, 48, phase, '#f59e0b');
+    drawTankTrack(ctx,  21, 0, 12, 48, phase, '#f59e0b');
+
+    const hullGrad = ctx.createLinearGradient(-18, -23, 18, 23);
+    hullGrad.addColorStop(0, pal.hullLight);
+    hullGrad.addColorStop(0.5, pal.hullMain);
+    hullGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    roundedRectPath(ctx, -17.5, -22.5, 35, 45, 5);
+    ctx.fill(); ctx.stroke();
+
+    // Heavy front steel dozer bumper
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    roundedRectPath(ctx, -15, -25, 30, 5, 2);
+    ctx.fill(); ctx.stroke();
+
+    // Twin heavy siege cannon turret
+    ctx.save();
+    ctx.rotate(localAim);
+    const recY = recoil * 7.5;
+    [-6.2, 6.2].forEach((bx) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(bx - 3.2, -41 + recY, 6.4, 28);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(bx - 1.7, -42 + recY, 3.4, 28);
+      ctx.fillStyle = isReady ? '#4ade80' : '#f97316';
+      ctx.fillRect(bx - 3.6, -44 + recY, 7.2, 4);
+    });
+
+    const tGrad = ctx.createLinearGradient(-16, -15, 16, 15);
+    tGrad.addColorStop(0, pal.turretTop);
+    tGrad.addColorStop(0.55, pal.turret);
+    tGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = tGrad;
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 1.8;
+    roundedRectPath(ctx, -15, -14 + recY, 30, 28, 6);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(-10, 4 + recY, 20, 4);
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, -6.2, -46, 16 * recoil, '#ffffff', '#f97316');
+      drawMuzzleFlash(ctx,  6.2, -46, 16 * recoil, '#ffffff', '#f97316');
+    }
+    ctx.restore();
+  }
+
+  // ==================== 8. ENEMY ACE COMMANDER TANK (적 사령관 에이스 전차 1대) ====================
+  function drawEnemyAceTank(ctx, pal, phase, localAim, recoil, isReady) {
+    drawTankTrack(ctx, -20.5, 0, 11.4, 48, phase, '#f43f5e');
+    drawTankTrack(ctx,  20.5, 0, 11.4, 48, phase, '#f43f5e');
+
+    // Aggressive angular dreadnought hull
+    const hullGrad = ctx.createLinearGradient(-17, -23, 17, 23);
+    hullGrad.addColorStop(0, pal.hullLight);
+    hullGrad.addColorStop(0.45, pal.hullMain);
+    hullGrad.addColorStop(1, '#09090b');
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(-12, -24); ctx.lineTo(12, -24); ctx.lineTo(18, -14); ctx.lineTo(18, 17);
+    ctx.lineTo(12, 23); ctx.lineTo(-12, 23); ctx.lineTo(-18, 17); ctx.lineTo(-18, -14);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Crimson spiked front armor blades
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.moveTo(-13, -24); ctx.lineTo(-7, -29); ctx.lineTo(-4, -24); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(13, -24); ctx.lineTo(7, -29); ctx.lineTo(4, -24); ctx.closePath(); ctx.fill();
+
+    // Rival Ace Turret & Oversized Crimson-Gold Cannon
+    ctx.save();
+    ctx.rotate(localAim);
+    const recY = recoil * 8.0;
+
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(-5.2, -43 + recY, 10.4, 30);
+    ctx.fillStyle = '#fca5a5';
+    ctx.fillRect(-2.6, -44 + recY, 5.2, 31);
+    ctx.fillStyle = '#fde047';
+    roundedRectPath(ctx, -6.4, -30 + recY, 12.8, 7, 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    roundedRectPath(ctx, -7.4, -47 + recY, 14.8, 6, 1.8);
+    ctx.fill();
+    ctx.fillStyle = isReady ? '#f43f5e' : '#fde047';
+    ctx.fillRect(-5.6, -45 + recY, 11.2, 2.4);
+
+    const tGrad = ctx.createLinearGradient(-15, -15, 15, 15);
+    tGrad.addColorStop(0, pal.turretTop);
+    tGrad.addColorStop(0.5, pal.turret);
+    tGrad.addColorStop(1, '#111827');
+    ctx.fillStyle = tGrad;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(0, -16.5 + recY); ctx.lineTo(13, -10 + recY); ctx.lineTo(16.5, 2 + recY);
+    ctx.lineTo(11, 14 + recY); ctx.lineTo(-11, 14 + recY); ctx.lineTo(-16.5, 2 + recY);
+    ctx.lineTo(-13, -10 + recY);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Glowing Rival Ace Emblem (gold diamond + crimson core, ZERO humans)
+    ctx.fillStyle = '#fde047';
+    drawMiniStar(ctx, 0, 1 + recY, 7.6);
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(0, 1 + recY, 3.0, 0, Math.PI * 2); ctx.fill();
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, 0, -49, 22 * recoil, '#ffffff', '#ef4444');
+    }
+    ctx.restore();
+  }
+
   function drawMiniStar(ctx, cx, cy, r) {
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
@@ -892,9 +1164,13 @@ window.BattleVehicles = (() => {
     const unitType = opts.unitType || 'tank';
     const isAlly = opts.team !== 'enemy';
     const isHeroTank = Boolean(opts.isHeroTank);
+    const isEnemyAce = Boolean(opts.isEnemyAce);
+    const isAir = unitType === 'heli' || unitType === 'drone';
     const heroStyle = opts.heroStyle || 'vanguard';
     const pal = getPalette(isAlly, opts.enemyPalette || null);
-    const scale = opts.scale !== undefined ? opts.scale : getUnitScale(unitType, isHeroTank);
+    const scale = opts.scale !== undefined
+      ? opts.scale
+      : (isEnemyAce ? ENEMY_ACE_SCALE : getUnitScale(unitType, isHeroTank));
     const walkPhase = opts.walkPhase || 0;
     const heading = opts.heading !== undefined ? opts.heading : (opts.facingDown ? Math.PI : 0);
     const localAim = opts.turretWorldAngle !== undefined
@@ -904,25 +1180,44 @@ window.BattleVehicles = (() => {
     const deadAlpha = opts.deadAlpha !== undefined ? opts.deadAlpha : 1;
     const isReady = Boolean(opts.hasWeaponReady);
     const isArmed = Boolean(opts.isArmed);
+    const chargeProgress = opts.chargeProgress; // 0..1 optional ring for fixed MLRS
     const dashActive = Boolean(opts.dashActive);
     const repairing = Boolean(opts.repairing);
     const hp = opts.hp !== undefined ? opts.hp : 10;
     const maxHp = opts.maxHp || 10;
     const showHud = opts.showHud !== false && opts.team !== null && opts.team !== undefined;
     const now = Date.now();
-    const uRad = getUnitRadius(unitType, isHeroTank);
+    const uRad = isEnemyAce ? HERO_TANK_RADIUS : getUnitRadius(unitType, isHeroTank);
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, deadAlpha));
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
-    // Ground shadow & spotlight ring
+    // Ground shadow (offset further down-right for flying helicopters & drones!)
     ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0, 4, 21, 18, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(8, 12, 8, 0.36)';
+    if (isAir) {
+      ctx.ellipse(12, 18, 19, 13, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(6, 10, 8, 0.30)';
+    } else {
+      ctx.ellipse(0, 4, 21, 18, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(8, 12, 8, 0.36)';
+    }
     ctx.fill();
+
+    // Optional live 10s charge progress ring around fixed MLRS turret!
+    if (unitType === 'mlrs' && chargeProgress !== undefined) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.strokeStyle = isArmed ? '#f97316' : (chargeProgress >= 1 ? '#4ade80' : '#facc15');
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, chargeProgress)));
+      ctx.stroke();
+    }
 
     if (showHud) {
       if (isHeroTank) {
@@ -943,15 +1238,32 @@ window.BattleVehicles = (() => {
         ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
+      } else if (isEnemyAce) {
+        const pulse = 0.88 + Math.sin(now * 0.01) * 0.12;
+        const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 36 * pulse);
+        aura.addColorStop(0, 'rgba(239, 68, 68, 0.48)');
+        aura.addColorStop(0.55, 'rgba(250, 204, 21, 0.22)');
+        aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath(); ctx.arc(0, 0, 36 * pulse, 0, Math.PI * 2); ctx.fill();
+
+        ctx.save();
+        ctx.rotate(-now * 0.0024);
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([9, 5]);
+        ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
       } else if (isArmed) {
         const pulse = 0.85 + Math.sin(now * 0.015) * 0.15;
         ctx.strokeStyle = `rgba(249, 115, 22, ${pulse})`;
         ctx.lineWidth = 3.2;
         ctx.beginPath(); ctx.arc(0, 0, 30 * pulse, 0, Math.PI * 2); ctx.stroke();
-      } else {
+      } else if (!isAir) {
         ctx.strokeStyle = pal.ring;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.arc(0, 0, 22.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, 21.5, 0, Math.PI * 2); ctx.stroke();
       }
     }
     ctx.restore();
@@ -968,30 +1280,56 @@ window.BattleVehicles = (() => {
       } else {
         drawHeroTankVanguard(ctx, theme, walkPhase, localAim, recoil, isReady, dashActive);
       }
+    } else if (isEnemyAce) {
+      drawEnemyAceTank(ctx, pal, walkPhase, localAim, recoil, isReady);
     } else if (unitType === 'light') {
       drawLightVehicle(ctx, pal, walkPhase, localAim, recoil, isReady);
     } else if (unitType === 'apc') {
       drawApcVehicle(ctx, pal, walkPhase, localAim, recoil, isReady);
     } else if (unitType === 'tank') {
       drawStandardTankVehicle(ctx, pal, walkPhase, localAim, recoil, isReady);
+    } else if (unitType === 'heli') {
+      drawHelicopter(ctx, pal, recoil, now);
+    } else if (unitType === 'drone') {
+      drawCombatDrone(ctx, pal, recoil, now);
+    } else if (unitType === 'heavy') {
+      drawHeavySiegeTank(ctx, pal, walkPhase, localAim, recoil, isReady);
     } else {
       drawMlrsVehicle(ctx, pal, localAim, recoil, isReady, isArmed);
     }
     ctx.restore();
     ctx.restore();
 
-    // Unscaled crisp HUD overlays (HP bar & field-repair pulse)
+    // Unscaled crisp HUD overlays (HP bar, Ace Boss crown tag, & field-repair pulse)
     if (deadAlpha >= 1 && showHud) {
-      if (hp < maxHp || isHeroTank) {
-        const barW = isHeroTank ? 36 : 26;
-        const barH = isHeroTank ? 5 : 4;
-        const by = y + uRad + 6;
+      if (isEnemyAce) {
+        ctx.save();
+        ctx.font = '900 9.5px "Chakra Petch", "Noto Sans KR", sans-serif';
+        const tag = '👑 ACE';
+        const tw = ctx.measureText(tag).width + 10;
+        const ty = y - uRad - 17;
+        ctx.fillStyle = '#991b1b';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.3;
+        roundedRectPath(ctx, x - tw / 2, ty, tw, 13.5, 6);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tag, x, ty + 7);
+        ctx.restore();
+      }
+
+      if (hp < maxHp || isHeroTank || isEnemyAce) {
+        const barW = (isHeroTank || isEnemyAce) ? 38 : 24;
+        const barH = (isHeroTank || isEnemyAce) ? 5 : 3.6;
+        const by = y + uRad + 5;
         const ratio = Math.max(0, Math.min(1, hp / maxHp));
         ctx.save();
         ctx.fillStyle = 'rgba(10, 16, 12, 0.88)';
         roundedRectPath(ctx, x - barW / 2 - 1, by - 1, barW + 2, barH + 2, 3);
         ctx.fill();
-        ctx.fillStyle = isAlly ? (ratio > 0.45 ? '#22c55e' : '#f59e0b') : '#ef4444';
+        ctx.fillStyle = isAlly ? (ratio > 0.45 ? '#22c55e' : '#f59e0b') : (isEnemyAce ? '#f43f5e' : '#ef4444');
         roundedRectPath(ctx, x - barW / 2, by, barW * ratio, barH, 2);
         ctx.fill();
         ctx.restore();

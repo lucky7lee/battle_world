@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>BATTLE WORLD · 세계대전 기갑 사령부</title>
+  <title>BATTLE WORLD · 100레벨 세계대전 기갑 총력전</title>
   <meta name="theme-color" content="#0f1512" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -32,15 +32,15 @@
             <div class="cmd-brand-copy">
               <div class="cmd-title-row">
                 <h1 class="cmd-title">BATTLE <span>WORLD</span></h1>
-                <span class="cmd-version-tag" data-i18n="editionTag">FRONTLINE COMMAND</span>
+                <span class="cmd-version-tag" data-i18n="editionTag">100-LEVEL ALL-OUT WAR</span>
               </div>
-              <p class="cmd-tagline" data-i18n="tagline">세계대전 6대 전선 점령전 · 실시간 전차 지휘 &amp; 병력 증원</p>
+              <p class="cmd-tagline" data-i18n="tagline">주인공 전차 vs 적 에이스 전차 · 대규모 육·공 AI 기갑전 &amp; 10초 다연장 로켓</p>
             </div>
           </div>
 
           <div class="cmd-topbar-right">
             <div class="cmd-profile-chip">
-              <div id="main-rank-badge" class="rank-badge-mini" title="이병"></div>
+              <div id="main-rank-badge" class="rank-badge-mini" title="계급"></div>
               <input
                 type="text"
                 id="input-player-id"
@@ -51,7 +51,7 @@
                 autocomplete="off"
               />
               <div class="cmd-stats-mini">
-                <span id="main-stars-text" class="stars-pill">★ 0/18</span>
+                <span id="main-stars-text" class="stars-pill">★ 0/300</span>
                 <span id="main-record-text" class="rec-mini">0승 0패</span>
               </div>
             </div>
@@ -71,31 +71,39 @@
         <!-- Main War-Room Two-Column Grid -->
         <div class="war-room-grid">
 
-          <!-- LEFT PANEL: World War 6-Theater Campaign Map -->
+          <!-- LEFT PANEL: 100-Level World War Campaign Map -->
           <section class="wr-panel theater-panel">
             <div class="panel-head">
-              <span class="panel-kicker" data-i18n="kickerMap">THEATER OPERATIONS</span>
-              <h2 data-i18n="headingMap">🗺️ 세계대전 6대 전선 작전도</h2>
+              <span class="panel-kicker" data-i18n="kickerMap">100-LEVEL WORLD WAR CAMPAIGN</span>
+              <h2 data-i18n="headingMap">🗺️ 세계대전 100레벨 작전도</h2>
             </div>
 
-            <div id="theater-list" class="theater-grid" role="listbox" aria-label="전선 선택">
-              <!-- Populated dynamically by app.js -->
+            <!-- 5 Campaign Tabs (Lv 1-20 .. 81-100) -->
+            <div id="campaign-tabs" class="campaign-tabs" role="tablist" aria-label="전선 구역">
+              <!-- Populated by app.js -->
             </div>
 
-            <!-- Selected Theater Intel Briefing Card -->
-            <div class="theater-briefing" id="theater-briefing">
+            <!-- 20 Level Tiles (5x4 Grid) -->
+            <div id="level-grid" class="level-grid" role="listbox" aria-label="레벨 선택">
+              <!-- Populated by app.js -->
+            </div>
+
+            <!-- Selected Level Intel Briefing Card -->
+            <div class="theater-briefing" id="level-briefing">
               <div class="briefing-top">
                 <div class="briefing-title-wrap">
-                  <span id="brief-badge" class="brief-biome-tag">THEATER 01</span>
-                  <h3 id="brief-title">노르망디 상륙작전</h3>
+                  <span id="brief-badge" class="brief-biome-tag">LEVEL 1</span>
+                  <h3 id="brief-title">노르망디 해안 전선</h3>
                 </div>
                 <div id="brief-stars" class="brief-stars">☆☆☆</div>
               </div>
-              <p id="brief-desc" class="brief-desc">해안 방어선을 돌파하고 중앙 거점을 점령하여 적 사령부를 격파하십시오.</p>
               <div class="brief-meta-chips">
-                <span id="brief-terrain" class="meta-chip">🏖️ 해안 교두보</span>
-                <span id="brief-hq" class="meta-chip">🏰 적 본부 HP 100</span>
-                <span id="brief-doctrine" class="meta-chip">🛡️ 균형 공세</span>
+                <span id="brief-hq" class="meta-chip">🏰 적 기지 HP 145</span>
+                <span id="brief-army" class="meta-chip">⚔️ AI 대군 7 vs 7</span>
+                <span id="brief-ace" class="meta-chip">🎖️ 적 에이스 전차 HP 20</span>
+              </div>
+              <div id="brief-roster" class="brief-roster-chips">
+                <!-- Populated dynamically with active enemy unit classes -->
               </div>
             </div>
           </section>
@@ -103,8 +111,8 @@
           <!-- RIGHT PANEL: Commander Tank Hangar & Launch Controls -->
           <section class="wr-panel hangar-panel">
             <div class="panel-head">
-              <span class="panel-kicker" data-i18n="kickerHangar">ARMOR HANGAR</span>
-              <h2 data-i18n="headingHangar">🛡️ 주력 사령관 전차 격납고</h2>
+              <span class="panel-kicker" data-i18n="kickerHangar">COMMANDER TANK HANGAR</span>
+              <h2 data-i18n="headingHangar">🛡️ 주인공 사령관 전차 격납고</h2>
             </div>
 
             <!-- Live Animated Hangar Turret Preview -->
@@ -112,7 +120,7 @@
               <canvas id="hangar-preview-canvas" width="320" height="148" aria-label="전차 미리보기"></canvas>
               <div class="hangar-overlay-label">
                 <strong id="hangar-tank-name">발키리 스틸</strong>
-                <span id="hangar-tank-perk">⚡ 빠른 장전 · 고속 철갑탄</span>
+                <span id="hangar-tank-perk">⚡ 빠른 장전 · 고속 철갑 직사포</span>
               </div>
             </div>
 
@@ -136,7 +144,7 @@
             <div class="tank-stats-box">
               <div class="stat-row">
                 <span data-i18n="statFire">화력</span>
-                <div class="stat-track"><div id="stat-fire-fill" class="stat-fill fire" style="width:82%"></div></div>
+                <div class="stat-track"><div id="stat-fire-fill" class="stat-fill fire" style="width:84%"></div></div>
               </div>
               <div class="stat-row">
                 <span data-i18n="statArmor">장갑</span>
@@ -144,15 +152,8 @@
               </div>
               <div class="stat-row">
                 <span data-i18n="statSpeed">기동</span>
-                <div class="stat-track"><div id="stat-speed-fill" class="stat-fill speed" style="width:80%"></div></div>
+                <div class="stat-track"><div id="stat-speed-fill" class="stat-fill speed" style="width:82%"></div></div>
               </div>
-            </div>
-
-            <!-- Difficulty Selector -->
-            <div class="diff-bar" id="diff-selector" role="radiogroup" aria-label="난이도">
-              <button type="button" class="diff-btn active" data-diff="normal" data-i18n="diffNormal">보통</button>
-              <button type="button" class="diff-btn" data-diff="veteran" data-i18n="diffVeteran">베테랑</button>
-              <button type="button" class="diff-btn" data-diff="blitz" data-i18n="diffBlitz">총력전</button>
             </div>
 
             <!-- Launch Action Buttons -->
@@ -161,14 +162,14 @@
                 <span class="dep-ico">⚔️</span>
                 <span class="dep-text">
                   <strong data-i18n="btnDeploy">전선 출격 개시</strong>
-                  <small id="deploy-sub-label">제1전선 · 노르망디 상륙작전 (보통)</small>
+                  <small id="deploy-sub-label">LEVEL 1 · 노르망디 해안 전선</small>
                 </span>
                 <span class="dep-arrow">▶</span>
               </button>
 
               <button id="btn-deploy-survival" class="btn-deploy-secondary">
                 <span>🔥</span>
-                <span data-i18n="btnSurvival">무한 웨이브 방어전</span>
+                <span data-i18n="btnSurvival">무한 웨이브 총력 방어</span>
                 <small id="survival-best-chip">최고 0웨이브</small>
               </button>
             </div>
@@ -176,7 +177,7 @@
         </div>
 
         <footer class="wr-footer">
-          <span>BATTLE WORLD · World War Frontline Command · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></span>
+          <span>BATTLE WORLD · 100-Level All-Out World War · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></span>
         </footer>
       </div>
     </section>
@@ -192,33 +193,28 @@
               <button id="btn-game-exit" class="btn-retreat" data-i18n="btnRetreat">← 철수</button>
               <button id="btn-sound-game" class="cmd-icon-btn sm" title="사운드">🔊</button>
             </div>
-            <div class="bhud-center-title" id="hud-theater-title">제1전선 · 노르망디 상륙작전</div>
-            <div class="bhud-timer" id="hud-timer-pill">
-              <span>⏱</span>
-              <span id="hud-timer-text">02:30</span>
+            <div class="bhud-center-title" id="hud-theater-title">LV.1 · 노르망디 해안 전선</div>
+            <div class="bhud-timer" id="hud-forces-pill">
+              <span id="hud-forces-text">아군 8 · 적군 8</span>
             </div>
           </div>
 
-          <!-- Dual HQ Integrity Bars + Frontline Flags -->
+          <!-- Dual Base Integrity Bars -->
           <div class="bhud-hq-strip">
             <div class="hq-meter ally-hq">
               <div class="hq-label-row">
-                <span data-i18n="hudAllyHq">아군 사령부</span>
+                <span data-i18n="hudAllyHq">아군 기지</span>
                 <strong id="hud-ally-hq-val">100%</strong>
               </div>
               <div class="hq-bar-track"><div id="hud-ally-hq-fill" class="hq-bar-fill ally" style="width:100%"></div></div>
             </div>
 
-            <div class="hq-flags-center" id="hud-flags-indicator" title="전략 거점 점령 현황">
-              <span class="flag-dot neutral" id="hud-flag-0">A</span>
-              <span class="flag-dot neutral" id="hud-flag-1">B</span>
-              <span class="flag-dot neutral" id="hud-flag-2">C</span>
-            </div>
+            <div class="hq-vs-pill" id="hud-kill-counter">💀 0</div>
 
             <div class="hq-meter enemy-hq">
               <div class="hq-label-row">
                 <strong id="hud-enemy-hq-val">100%</strong>
-                <span data-i18n="hudEnemyHq">적군 사령부</span>
+                <span data-i18n="hudEnemyHq">적군 기지</span>
               </div>
               <div class="hq-bar-track"><div id="hud-enemy-hq-fill" class="hq-bar-fill enemy" style="width:100%"></div></div>
             </div>
@@ -231,47 +227,28 @@
           <div id="arena-banner" class="arena-banner hidden"></div>
         </div>
 
-        <!-- Bottom Tactical Command Deck (Resources + Deploy Units + MLRS Strike + Turbo Dash) -->
-        <footer class="command-deck">
-          <div class="funds-strip">
-            <div class="funds-readout">
-              <span class="funds-ico">⚡</span>
-              <span data-i18n="fundsLabel">군수 자원</span>
-              <strong id="hud-funds-val">50</strong>
-              <small id="hud-income-rate">+8/s</small>
-            </div>
-            <div class="funds-bar-track">
-              <div id="hud-funds-fill" class="funds-bar-fill" style="width:25%"></div>
-            </div>
-            <button type="button" id="btn-cmd-dash" class="btn-dash-pill" title="Space 키">
-              <span id="dash-btn-label">⚡ 부스터 [SPACE]</span>
+        <!-- Bottom Action Bar (10s Auto-Charging MLRS Strike + Allied Surge + Boost + Auto-Fire) -->
+        <footer class="command-deck action-deck">
+          <div class="action-top-row">
+            <!-- Heroic 10-Second Auto-Charging MLRS Button -->
+            <button type="button" id="btn-cmd-mlrs" class="btn-mlrs-hero">
+              <div id="mlrs-charge-fill" class="mlrs-charge-fill" style="width:100%"></div>
+              <span id="mlrs-btn-text" class="mlrs-btn-text">🚀 다연장 로켓 발사 준비 완료! [4/클릭]</span>
             </button>
           </div>
 
-          <div class="deploy-deck-grid">
-            <button type="button" class="deploy-card" id="btn-deploy-light" data-unit="light">
-              <span class="dc-key">1</span>
-              <span class="dc-icon">🚙</span>
-              <span class="dc-name" data-i18n="cardLight">경량정찰</span>
-              <span class="dc-cost">⚡ 30</span>
+          <div class="action-bottom-row">
+            <button type="button" id="btn-cmd-surge" class="btn-surge-bar">
+              <div id="surge-fill" class="surge-fill" style="width:0%"></div>
+              <span id="surge-btn-text" class="surge-btn-text">격파로 충전 (0%)</span>
             </button>
-            <button type="button" class="deploy-card" id="btn-deploy-apc" data-unit="apc">
-              <span class="dc-key">2</span>
-              <span class="dc-icon">🛡️</span>
-              <span class="dc-name" data-i18n="cardApc">돌격장갑</span>
-              <span class="dc-cost">⚡ 50</span>
+
+            <button type="button" id="btn-cmd-dash" class="btn-dash-pill" title="Space">
+              <span id="dash-btn-label">⚡ 부스터 [SPACE]</span>
             </button>
-            <button type="button" class="deploy-card" id="btn-deploy-tank" data-unit="tank">
-              <span class="dc-key">3</span>
-              <span class="dc-icon">🪖</span>
-              <span class="dc-name" data-i18n="cardTank">중전차</span>
-              <span class="dc-cost">⚡ 75</span>
-            </button>
-            <button type="button" class="deploy-card mlrs-special" id="btn-deploy-mlrs" data-unit="mlrs">
-              <span class="dc-key">4</span>
-              <span class="dc-icon">🚀</span>
-              <span class="dc-name" data-i18n="cardMlrs">로켓포격</span>
-              <span class="dc-cost" id="mlrs-deck-status">⚡ 60</span>
+
+            <button type="button" id="btn-cmd-autofire" class="btn-autofire-pill active" title="F">
+              <span id="autofire-btn-label">자동사격 ON [F]</span>
             </button>
           </div>
         </footer>
@@ -283,9 +260,9 @@
       <canvas id="celebration-canvas" class="celebration-canvas" aria-hidden="true"></canvas>
       <div class="champion-card">
         <div class="champion-crown-burst">🎖️🏆🎖️</div>
-        <div class="champion-ribbon">★ ALL 6 WORLD WAR THEATERS CONQUERED ★</div>
+        <div class="champion-ribbon">★ ALL 100 WORLD WAR LEVELS CONQUERED ★</div>
         <div id="champion-emblem" class="champion-emblem-slot"></div>
-        <h1 class="champion-title" data-i18n="champTitle">세계대전 완전 승전!</h1>
+        <h1 class="champion-title" data-i18n="champTitle">100레벨 세계대전 완전 제패!</h1>
         <p class="champion-desc" id="champion-desc"></p>
         <button id="btn-champion-home" class="btn-deploy-primary champion-home-btn" data-i18n="btnHome">🏠 사령부로 복귀</button>
       </div>
@@ -298,10 +275,10 @@
   <div id="modal-result" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-card result-modal-card">
       <div id="result-icon" class="result-big-icon">🏆</div>
-      <div id="result-tag" class="result-stage-tag">THEATER 01 VICTORY</div>
-      <h2 id="result-title" class="result-title">전선 점령 성공!</h2>
+      <div id="result-tag" class="result-stage-tag">LEVEL 1 VICTORY</div>
+      <h2 id="result-title" class="result-title">적 기지 격파 · 승리!</h2>
       <div id="result-stars" class="result-stars-row">★★★</div>
-      <p id="result-desc" class="result-desc">적 사령부를 완전히 격파했습니다!</p>
+      <p id="result-desc" class="result-desc">적 기지를 완전히 파괴했습니다!</p>
       <div id="result-stats" class="result-stats-grid"></div>
       <div id="result-actions" class="modal-btn-col"></div>
     </div>
@@ -316,11 +293,11 @@
       </div>
       <div class="guide-scroll">
         <div class="guide-section">
-          <h3 data-i18n="guideH1">🎯 승리 목표 — 적 사령부 격파 &amp; 전략 거점 점령</h3>
+          <h3 data-i18n="guideH1">🎯 대규모 육·공 총력전 &amp; 적 기지 파괴</h3>
           <p data-i18n-html="guideP1"></p>
         </div>
         <div class="guide-section">
-          <h3 data-i18n="guideH2">🎮 조작법 (자유 전장 기동 &amp; 360° 포격)</h3>
+          <h3 data-i18n="guideH2">🎮 조작법</h3>
           <ul class="guide-list">
             <li data-i18n-html="guideL1"></li>
             <li data-i18n-html="guideL2"></li>
@@ -329,11 +306,11 @@
           </ul>
         </div>
         <div class="guide-section">
-          <h3 data-i18n="guideH3">⚡ 군수 자원 &amp; 실시간 병력 증원 / 로켓 포격</h3>
+          <h3 data-i18n="guideH3">🔥 아군 대규모 증원 (E키)</h3>
           <p data-i18n-html="guideP3"></p>
         </div>
         <div class="guide-section">
-          <h3 data-i18n="guideH4">🛡️ 3종 영웅 사령관 전차 특성</h3>
+          <h3 data-i18n="guideH4">📈 100레벨 성장 &amp; 신규 병기 해금</h3>
           <ul class="guide-list">
             <li data-i18n-html="guideT1"></li>
             <li data-i18n-html="guideT2"></li>
@@ -341,7 +318,7 @@
           </ul>
         </div>
       </div>
-      <button id="btn-close-guide" class="btn-deploy-primary" data-i18n="guideCloseBtn">확인하고 작전 개시 ⚔️</button>
+      <button id="btn-close-guide" class="btn-deploy-primary" data-i18n="guideCloseBtn">확인하고 출격! ⚔️</button>
     </div>
   </div>
 
