@@ -114,10 +114,9 @@
         BattleAudio.init();
         BattleAudio.click();
         activeCampaignId = c.id;
-        // Auto-highlight highest unlocked level in this campaign if available
-        if (selectedLevel < c.minLv || selectedLevel > c.maxLv) {
-          selectedLevel = Math.min(c.maxLv, Math.max(c.minLv, Math.min(profile.unlockedLevel, c.maxLv)));
-          if (selectedLevel > profile.unlockedLevel) selectedLevel = c.minLv;
+        // Auto-select highest unlocked level inside this campaign ONLY if this campaign is unlocked
+        if (c.minLv <= profile.unlockedLevel && (selectedLevel < c.minLv || selectedLevel > c.maxLv)) {
+          selectedLevel = Math.min(c.maxLv, profile.unlockedLevel);
         }
         refreshWarRoomUI();
       });
@@ -199,12 +198,12 @@
       btn.classList.toggle('active', btn.dataset.hero === style);
     });
 
-    BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-vanguard'), 'vanguard', 0.62);
-    BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-titan'), 'titan', 0.62);
-    BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-phantom'), 'phantom', 0.62);
+    BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-vanguard'), 'vanguard', 0.72);
+    BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-titan'), 'titan', 0.72);
+    BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-phantom'), 'phantom', 0.72);
   }
 
-  // ==================== LIVE ANIMATED HANGAR TURRET PREVIEW ====================
+  // ==================== LIVE ANIMATED HANGAR TURRET PREVIEW (TRUE 1:1 HiDPI — ZERO SQUISHING!) ====================
   let hangarShotTimer = 0;
   let hangarRecoil = 0;
   const hangarShells = [];
@@ -229,41 +228,59 @@
   function drawHangarPreview(now, dt) {
     const cv = $('hangar-preview-canvas');
     if (!cv) return;
+    const rect = cv.getBoundingClientRect();
+    const W = Math.max(120, Math.round(rect.width || 320));
+    const H = Math.max(76, Math.round(rect.height || 136));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const backingW = Math.round(W * dpr);
+    const backingH = Math.round(H * dpr);
+    if (cv.width !== backingW || cv.height !== backingH) {
+      cv.width = backingW;
+      cv.height = backingH;
+    }
+
     const ctx = cv.getContext('2d');
-    const W = cv.width, H = cv.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
+    // Tactical Hangar Grid
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.08)';
     ctx.lineWidth = 1;
-    for (let x = 24; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 24; y < H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    for (let x = 22; x < W; x += 22) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 22; y < H; y += 22) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
 
-    const cx = W * 0.56, cy = H * 0.48;
+    // Position Hero Tank cleanly to the right of the name/perk overlay with true 1:1 scale!
+    const cx = W * 0.64;
+    const cy = H * 0.50;
+    const tankScale = Math.min(1.24, Math.max(0.76, (H * 0.72) / 56));
+    const ringR = Math.min(H * 0.41, 46);
+
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.25)';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([8, 6]);
-    ctx.rotate(now * 0.0005);
-    ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([7, 5]);
+    ctx.rotate(now * 0.00055);
+    ctx.beginPath(); ctx.arc(0, 0, ringR, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
 
     const style = profile.heroStyle || 'vanguard';
-    const aimOsc = Math.PI * 0.5 + Math.sin(now * 0.0014) * 0.35;
+    const aimOsc = Math.PI * 0.5 + Math.sin(now * 0.0014) * 0.30;
     hangarShotTimer += dt;
     if (hangarRecoil > 0) hangarRecoil = Math.max(0, hangarRecoil - dt * 3.2);
     if (hangarShotTimer > 2.2) {
       hangarShotTimer = 0;
       hangarRecoil = 1.0;
       const ux = Math.sin(aimOsc), uy = -Math.cos(aimOsc);
+      const muzzleDist = 38 * tankScale;
       if (style === 'phantom') {
-        const px = -uy * 6, py = ux * 6;
+        const px = -uy * 5.2 * tankScale, py = ux * 5.2 * tankScale;
         [-1, 1].forEach((side) => {
-          hangarShells.push({ x: cx + ux * 42 + px * side, y: cy + uy * 42 + py * side, vx: ux * 230, vy: uy * 230, kind: 'phantom', team: 'ally' });
+          hangarShells.push({ x: cx + ux * muzzleDist + px * side, y: cy + uy * muzzleDist + py * side, vx: ux * 210, vy: uy * 210, kind: 'phantom', team: 'ally' });
         });
       } else {
-        hangarShells.push({ x: cx + ux * 46, y: cy + uy * 46, vx: ux * 210, vy: uy * 210, kind: 'shell', team: 'ally', isSplash: style === 'titan' });
+        hangarShells.push({ x: cx + ux * muzzleDist, y: cy + uy * muzzleDist, vx: ux * 195, vy: uy * 195, kind: 'shell', team: 'ally', isSplash: style === 'titan' });
       }
     }
 
@@ -276,7 +293,7 @@
 
     BattleVehicles.drawVehicle(ctx, cx, cy, {
       unitType: 'tank', team: 'ally', isHeroTank: true, heroStyle: style,
-      scale: 1.32, walkPhase: now * 0.004, heading: Math.PI * 0.5,
+      scale: tankScale, walkPhase: now * 0.004, heading: Math.PI * 0.5,
       turretWorldAngle: aimOsc, recoil: hangarRecoil, hasWeaponReady: hangarShotTimer > 1.7, showHud: false
     });
   }
@@ -296,6 +313,10 @@
 
   function launchBattle(mode, levelNum) {
     if (!ensureCallsign()) return;
+    if (mode === 'campaign' && levelNum > profile.unlockedLevel) {
+      showToast(t('toastLockedLevel'), 'warn');
+      return;
+    }
     BattleAudio.init();
     lastMatchConfig = { mode, levelNum };
 
@@ -610,6 +631,14 @@
     $('btn-champion-home').addEventListener('click', () => {
       BattleAudio.click();
       showScreen('screen-main');
+    });
+
+    window.addEventListener('resize', () => {
+      if (activeScreen === 'screen-main') {
+        BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-vanguard'), 'vanguard', 0.72);
+        BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-titan'), 'titan', 0.72);
+        BattleVehicles.renderHeroPortraitCanvas($('tab-canvas-phantom'), 'phantom', 0.72);
+      }
     });
   }
 

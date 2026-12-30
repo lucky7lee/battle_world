@@ -15,14 +15,18 @@ window.BattleEngine = (() => {
   const MLRS_CHARGE_SEC = 10.0;
   const MLRS_BLAST_RADIUS = 96; // ~2.0cm physical radius on standard desktop displays!
 
-  // Combined-Arms Unit Blueprints (Ground & Air!)
+  // 10 Diverse Combined-Arms Unmanned War Machines (Ground & Air!)
   const UNIT_STATS = {
-    light: { hp: 6.5,  speed: 130, reload: 0.95, range: 225, damage: 1.1, projSpeed: 560, burst: 2, kind: 'mg',      isAir: false, surge: 7 },
-    apc:   { hp: 12.0, speed: 96,  reload: 1.25, range: 250, damage: 1.7, projSpeed: 520, burst: 2, kind: 'apc',     isAir: false, surge: 10 },
-    tank:  { hp: 19.5, speed: 72,  reload: 1.70, range: 280, damage: 3.3, projSpeed: 490, burst: 1, kind: 'shell',   isAir: false, surge: 14 },
-    heli:  { hp: 11.0, speed: 122, reload: 1.05, range: 255, damage: 1.6, projSpeed: 560, burst: 2, kind: 'apc',     isAir: true,  surge: 13 },
-    drone: { hp: 8.0,  speed: 162, reload: 0.90, range: 235, damage: 1.4, projSpeed: 600, burst: 2, kind: 'phantom', isAir: true,  surge: 11 },
-    heavy: { hp: 30.0, speed: 56,  reload: 2.15, range: 305, damage: 2.7, projSpeed: 470, burst: 2, kind: 'shell',   isAir: false, surge: 18 }
+    light:   { hp: 6.5,  speed: 132, reload: 0.95, range: 225, damage: 1.1, projSpeed: 560, burst: 2, kind: 'mg',      isAir: false, splash: 0,  surge: 7 },
+    apc:     { hp: 12.0, speed: 96,  reload: 1.25, range: 250, damage: 1.7, projSpeed: 520, burst: 2, kind: 'apc',     isAir: false, splash: 0,  surge: 10 },
+    heli:    { hp: 11.0, speed: 124, reload: 1.05, range: 255, damage: 1.6, projSpeed: 560, burst: 2, kind: 'apc',     isAir: true,  splash: 0,  surge: 13 },
+    tank:    { hp: 19.5, speed: 72,  reload: 1.70, range: 280, damage: 3.3, projSpeed: 490, burst: 1, kind: 'shell',   isAir: false, splash: 0,  surge: 14 },
+    flamer:  { hp: 16.5, speed: 92,  reload: 0.42, range: 155, damage: 1.35, projSpeed: 380, burst: 2, kind: 'flame',  isAir: false, splash: 22, surge: 13 },
+    drone:   { hp: 8.5,  speed: 164, reload: 0.88, range: 240, damage: 1.45, projSpeed: 620, burst: 2, kind: 'phantom',isAir: true,  splash: 0,  surge: 11 },
+    arty:    { hp: 13.0, speed: 62,  reload: 2.45, range: 365, damage: 3.6, projSpeed: 440, burst: 1, kind: 'shell',   isAir: false, splash: 42, surge: 15 },
+    heavy:   { hp: 31.0, speed: 56,  reload: 2.15, range: 300, damage: 2.8, projSpeed: 480, burst: 2, kind: 'shell',   isAir: false, splash: 28, surge: 18 },
+    railgun: { hp: 16.0, speed: 74,  reload: 2.35, range: 375, damage: 5.4, projSpeed: 840, burst: 1, kind: 'rail',    isAir: false, splash: 0,  surge: 17 },
+    gunship: { hp: 25.0, speed: 88,  reload: 1.75, range: 295, damage: 3.4, projSpeed: 470, burst: 2, kind: 'shell',   isAir: true,  splash: 38, surge: 20 }
   };
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -428,6 +432,7 @@ window.BattleEngine = (() => {
         range: st.range,
         damage: dmg,
         projSpeed: st.projSpeed,
+        splash: st.splash || 0,
         burst: st.burst,
         burstLeft: 0,
         burstDelay: 0,
@@ -468,8 +473,15 @@ window.BattleEngine = (() => {
       BattleAudio.flagCapture(true);
       if (this.cb.onBanner) this.cb.onBanner(BattleI18N.t('bannerSurge'));
 
-      // Instant Allied Combined-Arms Strike Wave! (2 Attack Helis + 2 Tanks + 2 APCs!)
-      const waveUnits = ['heli', 'heli', 'tank', 'tank', 'apc', 'apc'];
+      // Instant Allied Combined-Arms Strike Wave! Scales with player level!
+      const lv = this.levelCfg.level;
+      const waveUnits = lv >= 68
+        ? ['gunship', 'heli', 'railgun', 'heavy', 'tank', 'flamer']
+        : lv >= 40
+          ? ['heli', 'drone', 'heavy', 'arty', 'tank', 'flamer']
+          : lv >= 16
+            ? ['heli', 'drone', 'tank', 'flamer', 'apc', 'apc']
+            : ['heli', 'heli', 'tank', 'tank', 'apc', 'apc'];
       waveUnits.forEach((uType, idx) => {
         const sx = 90 + (idx / (waveUnits.length - 1)) * (W - 180);
         const sy = H - 102 - (idx % 2) * 26;
@@ -535,7 +547,7 @@ window.BattleEngine = (() => {
         blastRadius,
         rocketsRemaining: rocketCount,
         totalRockets: rocketCount,
-        nextLaunch: team === 'ally' ? 0.04 : 1.25,
+        nextLaunch: team === 'ally' ? 0.04 : (this.levelCfg.enemyMlrsTelegraph || 1.25),
         originX: origin.x,
         originY: origin.y,
         finalBlastDone: false
@@ -775,17 +787,30 @@ window.BattleEngine = (() => {
       if (target) {
         a.turretAngle = lerpAngle(a.turretAngle, angleUp(target.x - a.x, target.y - a.y), Math.min(1, dt * 10));
         if (a.reload <= 0) {
-          const spread = Math.max(0.03, 0.14 - this.levelCfg.enemyAiSkill * 0.08);
+          const spread = Math.max(0.025, 0.16 - this.levelCfg.enemyAiSkill * 0.09);
           const ang = Math.atan2(target.y - a.y, target.x - a.x) + (Math.random() - 0.5) * spread;
           const ux = Math.cos(ang), uy = Math.sin(ang);
           a.recoil = 1.0;
           a.reload = a.reloadTime;
-          this.projectiles.push({
-            team: 'enemy', kind: 'shell',
-            x: a.x + ux * 28, y: a.y + uy * 28,
-            vx: ux * a.projSpeed, vy: uy * a.projSpeed,
-            damage: a.damage, splashRadius: this.levelCfg.level >= 40 ? 30 : 0, isSplash: this.levelCfg.level >= 40, life: 1.5
-          });
+          const sp = this.levelCfg.enemyAceSplash ? 32 : 0;
+          if (this.levelCfg.enemyAceTwinShot) {
+            const px = -uy * 6.5, py = ux * 6.5;
+            [-1, 1].forEach((side) => {
+              this.projectiles.push({
+                team: 'enemy', kind: 'shell',
+                x: a.x + ux * 26 + px * side, y: a.y + uy * 26 + py * side,
+                vx: ux * a.projSpeed, vy: uy * a.projSpeed,
+                damage: a.damage * 0.65, splashRadius: sp, isSplash: sp > 0, life: 1.5
+              });
+            });
+          } else {
+            this.projectiles.push({
+              team: 'enemy', kind: 'shell',
+              x: a.x + ux * 28, y: a.y + uy * 28,
+              vx: ux * a.projSpeed, vy: uy * a.projSpeed,
+              damage: a.damage, splashRadius: sp, isSplash: sp > 0, life: 1.5
+            });
+          }
           BattleAudio.fireWeapon('tank', false);
         }
       }
@@ -856,11 +881,11 @@ window.BattleEngine = (() => {
     }
 
     _pickWeightedUnit(roster, level) {
-      // Balanced fun variety: mini cars, APCs, helis, tanks, drones, heavy tanks all appear prominently!
       if (!roster || !roster.length) return 'light';
-      if (level >= 35 && Math.random() < 0.35) {
-        const elite = roster.filter((u) => u === 'tank' || u === 'heli' || u === 'drone' || u === 'heavy');
-        if (elite.length) return elite[Math.floor(Math.random() * elite.length)];
+      // Ensure newly unlocked high-tier weapons appear prominently so every tier feels exciting!
+      if (roster.length >= 5 && Math.random() < 0.45) {
+        const recent = roster.slice(Math.max(0, roster.length - 4));
+        return recent[Math.floor(Math.random() * recent.length)];
       }
       return roster[Math.floor(Math.random() * roster.length)];
     }
@@ -868,10 +893,10 @@ window.BattleEngine = (() => {
     _spawnSurvivalWave(waveNum) {
       if (this.cb.onBanner) this.cb.onBanner(BattleI18N.t('bannerWave', { wave: waveNum }));
       BattleAudio.obstaclesClear();
-      const count = Math.min(8, 3 + Math.floor(waveNum * 0.6));
-      const pool = ['light', 'apc', 'heli', 'tank', 'drone', 'heavy'];
+      const count = Math.min(9, 3 + Math.floor(waveNum * 0.65));
+      const pool = ['light', 'apc', 'heli', 'tank', 'flamer', 'drone', 'arty', 'heavy', 'railgun', 'gunship'];
       for (let i = 0; i < count; i++) {
-        const uType = pool[Math.floor(Math.random() * Math.min(pool.length, 3 + Math.floor(waveNum / 2)))];
+        const uType = pool[Math.floor(Math.random() * Math.min(pool.length, 3 + waveNum))];
         const sx = 65 + ((W - 130) / Math.max(1, count - 1)) * i;
         this._spawnUnit('enemy', uType, sx, 108 + (i % 2) * 24);
       }
@@ -978,11 +1003,12 @@ window.BattleEngine = (() => {
     }
 
     _fireAiShot(u, tx, ty) {
-      const spread = u.team === 'enemy' ? Math.max(0.04, 0.18 - this.levelCfg.enemyAiSkill * 0.09) : 0.11;
+      const spread = u.team === 'enemy' ? Math.max(0.03, 0.20 - this.levelCfg.enemyAiSkill * 0.11) : 0.11;
       const baseAng = Math.atan2(ty - u.y, tx - u.x) + (Math.random() - 0.5) * spread;
       const ux = Math.cos(baseAng);
       const uy = Math.sin(baseAng);
       u.recoil = 0.85;
+      const sp = u.splash || 0;
       this.projectiles.push({
         team: u.team,
         kind: u.kind,
@@ -991,12 +1017,17 @@ window.BattleEngine = (() => {
         vx: ux * u.projSpeed,
         vy: uy * u.projSpeed,
         damage: u.damage,
-        splashRadius: 0,
-        isSplash: false,
+        splashRadius: sp,
+        isSplash: sp > 0,
         fromAir: u.isAir,
-        life: 1.4
+        life: u.kind === 'flame' ? 0.45 : 1.45
       });
-      BattleAudio.fireWeapon(u.unitType === 'heli' || u.unitType === 'drone' ? 'apc' : (u.unitType === 'heavy' ? 'tank' : u.unitType), false);
+      const sfxType = (u.unitType === 'heli' || u.unitType === 'drone' || u.unitType === 'flamer')
+        ? 'apc'
+        : (u.unitType === 'heavy' || u.unitType === 'arty' || u.unitType === 'railgun' || u.unitType === 'gunship')
+          ? 'tank'
+          : u.unitType;
+      BattleAudio.fireWeapon(sfxType, false);
     }
 
     _updateHqTurret(hq, team, dt) {

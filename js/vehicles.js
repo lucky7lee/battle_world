@@ -4,29 +4,37 @@
  * ZERO humans anywhere! Animated wheels & caterpillar treads (wheel-less fixed MLRS battery).
  */
 window.BattleVehicles = (() => {
-  const UNIT_TYPES = ['light', 'apc', 'tank', 'heli', 'drone', 'heavy', 'mlrs'];
+  const UNIT_TYPES = ['light', 'apc', 'tank', 'heli', 'flamer', 'drone', 'arty', 'heavy', 'railgun', 'gunship', 'mlrs'];
   const OBSTACLE_TYPES = ['sandbag_wall', 'bunker', 'hedgehog', 'ammo_crates', 'stone_ruin'];
 
   const UNIT_SCALE = {
-    light: 0.68,
-    apc:   0.78,
-    tank:  0.86,
-    heli:  0.90,
-    drone: 0.78,
-    heavy: 0.96,
-    mlrs:  0.96
+    light:   0.68,
+    apc:     0.78,
+    tank:    0.86,
+    heli:    0.88,
+    flamer:  0.84,
+    drone:   0.76,
+    arty:    0.88,
+    heavy:   0.96,
+    railgun: 0.90,
+    gunship: 1.04,
+    mlrs:    0.96
   };
   const HERO_TANK_SCALE = 1.04;
   const ENEMY_ACE_SCALE = 1.04;
 
   const UNIT_RADIUS = {
-    light: 14,
-    apc:   16,
-    tank:  18,
-    heli:  17,
-    drone: 14,
-    heavy: 21,
-    mlrs:  22
+    light:   14,
+    apc:     16,
+    tank:    18,
+    heli:    17,
+    flamer:  18,
+    drone:   14,
+    arty:    19,
+    heavy:   21,
+    railgun: 19,
+    gunship: 22,
+    mlrs:    22
   };
   const HERO_TANK_RADIUS = 21;
 
@@ -1132,6 +1140,218 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
+  // ==================== 9. FLAMETHROWER ASSAULT TANK (무인 화염 전차) ====================
+  function drawFlamerTank(ctx, pal, phase, localAim, recoil) {
+    drawTankTrack(ctx, -17.5, 0, 9.4, 42, phase, '#f97316');
+    drawTankTrack(ctx,  17.5, 0, 9.4, 42, phase, '#f97316');
+
+    const hullGrad = ctx.createLinearGradient(-15, -20, 15, 20);
+    hullGrad.addColorStop(0, pal.hullLight);
+    hullGrad.addColorStop(0.55, pal.hullMain);
+    hullGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.7;
+    roundedRectPath(ctx, -14.5, -19.5, 29, 39, 5);
+    ctx.fill(); ctx.stroke();
+
+    // Twin Rear Orange Napalm Pressure Tanks (unmistakable Flamer silhouette!)
+    [-7, 7].forEach((tx) => {
+      ctx.fillStyle = '#ea580c';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.3;
+      roundedRectPath(ctx, tx - 4.2, 6, 8.4, 15, 3.8);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(tx - 3.2, 10, 6.4, 2.5);
+    });
+
+    ctx.save();
+    ctx.translate(0, -3);
+    ctx.rotate(localAim);
+    const recY = recoil * 3.0;
+    // Heavy Twin Flame Projector Nozzles
+    [-4.5, 4.5].forEach((nx) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(nx - 2.3, -29 + recY, 4.6, 18);
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(nx - 2.8, -32 + recY, 5.6, 4);
+    });
+    ctx.fillStyle = pal.turret;
+    ctx.strokeStyle = '#f97316';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, recY, 11.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(0, recY, 4, 0, Math.PI * 2); ctx.fill();
+    if (recoil > 0.25) {
+      drawMuzzleFlash(ctx, -4.5, -35, 13 * recoil, '#fef08a', '#ea580c');
+      drawMuzzleFlash(ctx,  4.5, -35, 13 * recoil, '#fef08a', '#ea580c');
+    }
+    ctx.restore();
+  }
+
+  // ==================== 10. MOBILE SELF-PROPELLED HOWITZER (무인 자주포 차량) ====================
+  function drawArtilleryVehicle(ctx, pal, phase, localAim, recoil, isReady) {
+    // 6-Wheel Heavy Artillery Chassis
+    [-16, 0, 16].forEach((wy) => {
+      drawRubberWheel(ctx, -16.5, wy, 6.4, 10.2, phase);
+      drawRubberWheel(ctx,  16.5, wy, 6.4, 10.2, phase);
+    });
+
+    const hullGrad = ctx.createLinearGradient(-14, -24, 14, 24);
+    hullGrad.addColorStop(0, pal.hullLight);
+    hullGrad.addColorStop(0.5, pal.hullMain);
+    hullGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.7;
+    roundedRectPath(ctx, -14, -23, 28, 46, 4.5);
+    ctx.fill(); ctx.stroke();
+
+    // Armored front engine louvers
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-10, -19, 20, 9);
+
+    // Rear-mounted Long-Barrel Siege Howitzer Turret
+    ctx.save();
+    ctx.translate(0, 6);
+    ctx.rotate(localAim);
+    const recY = recoil * 8.5;
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-4.2, -48 + recY, 8.4, 38);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-2.2, -49 + recY, 4.4, 38);
+    ctx.fillStyle = '#facc15';
+    roundedRectPath(ctx, -5.8, -32 + recY, 11.6, 6, 2);
+    ctx.fill();
+    ctx.fillStyle = isReady ? '#4ade80' : '#f97316';
+    roundedRectPath(ctx, -6.2, -52 + recY, 12.4, 5, 1.5);
+    ctx.fill();
+
+    ctx.fillStyle = pal.turret;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    roundedRectPath(ctx, -13, -10 + recY, 26, 23, 4);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = pal.accent;
+    ctx.fillRect(-9, 6 + recY, 18, 3.2);
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, 0, -54, 19 * recoil, '#ffffff', '#facc15');
+    }
+    ctx.restore();
+  }
+
+  // ==================== 11. ELECTROMAGNETIC RAILGUN DESTROYER (무인 레일건 구축전차) ====================
+  function drawRailgunDestroyer(ctx, pal, phase, localAim, recoil, isReady) {
+    drawTankTrack(ctx, -18.5, 0, 9.5, 45, phase, '#38bdf8');
+    drawTankTrack(ctx,  18.5, 0, 9.5, 45, phase, '#38bdf8');
+
+    const hullGrad = ctx.createLinearGradient(-15, -24, 15, 22);
+    hullGrad.addColorStop(0, pal.hullLight);
+    hullGrad.addColorStop(0.5, pal.hullMain);
+    hullGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = hullGrad;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -25); ctx.lineTo(14, -14); ctx.lineTo(15.5, 18);
+    ctx.lineTo(10, 22.5); ctx.lineTo(-10, 22.5); ctx.lineTo(-15.5, 18); ctx.lineTo(-14, -14);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.save();
+    ctx.translate(0, 1);
+    ctx.rotate(localAim);
+    const recY = recoil * 5.0;
+
+    // Glowing Parallel Electromagnetic Rail Prongs!
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-6.2, -45 + recY, 3.6, 35);
+    ctx.fillRect(2.6, -45 + recY, 3.6, 35);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-5.4, -46 + recY, 2.0, 34);
+    ctx.fillRect(3.4, -46 + recY, 2.0, 34);
+    // Pulsing plasma channel between rails
+    ctx.fillStyle = isReady ? '#22d3ee' : '#38bdf8';
+    ctx.fillRect(-2.0, -43 + recY, 4.0, 30);
+
+    ctx.fillStyle = pal.turret;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-10, -11 + recY); ctx.lineTo(10, -11 + recY); ctx.lineTo(14, 4 + recY);
+    ctx.lineTo(9, 14 + recY); ctx.lineTo(-9, 14 + recY); ctx.lineTo(-14, 4 + recY);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#22d3ee';
+    ctx.beginPath(); ctx.arc(0, 1 + recY, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, 0, -48, 18 * recoil, '#ffffff', '#22d3ee');
+    }
+    ctx.restore();
+  }
+
+  // ==================== 12. TWIN-ROTOR HEAVY SKY GUNSHIP (대형 쌍로터 폭격 헬기) ====================
+  function drawHeavyGunship(ctx, pal, recoil, now = Date.now()) {
+    // Broad Armored Twin-Wing Heavy Fuselage (ZERO humans!)
+    ctx.fillStyle = pal.hullDark;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.6;
+    roundedRectPath(ctx, -26, -6, 52, 11, 3.5);
+    ctx.fill(); ctx.stroke();
+
+    // Heavy underwing bomb racks
+    [-21, 21].forEach((wx) => {
+      ctx.fillStyle = '#334155';
+      roundedRectPath(ctx, wx - 4, -11, 8, 18, 2.5);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(wx - 2.5, -11, 5, 4);
+    });
+
+    const bodyGrad = ctx.createLinearGradient(-11, -28, 11, 28);
+    bodyGrad.addColorStop(0, pal.hullLight);
+    bodyGrad.addColorStop(0.5, pal.hullMain);
+    bodyGrad.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 1.5;
+    roundedRectPath(ctx, -10.5, -26, 21, 52, 8);
+    ctx.fill(); ctx.stroke();
+
+    // Sealed armored sensor dome
+    ctx.fillStyle = pal.visor;
+    roundedRectPath(ctx, -6, -22, 12, 8, 3);
+    ctx.fill();
+    ctx.fillStyle = pal.visorGlow;
+    ctx.fillRect(-4, -19, 8, 2.5);
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, -16, -12, 13 * recoil, '#ffffff', '#f97316');
+      drawMuzzleFlash(ctx,  16, -12, 13 * recoil, '#ffffff', '#f97316');
+    }
+
+    // Twin Counter-Rotating Tandem Main Rotors (front & rear — iconic heavy sky fortress!)
+    [-14, 14].forEach((ry, idx) => {
+      ctx.save();
+      ctx.translate(0, ry);
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.14)';
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.34)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.rotate(now * 0.026 * (idx === 0 ? 1 : -1));
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-21, -1.8, 42, 3.6);
+      ctx.fillRect(-1.8, -21, 3.6, 42);
+      ctx.fillStyle = pal.accent;
+      ctx.beginPath(); ctx.arc(0, 0, 3.8, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    });
+  }
+
   function drawMiniStar(ctx, cx, cy, r) {
     ctx.beginPath();
     for (let i = 0; i < 10; i++) {
@@ -1165,7 +1385,7 @@ window.BattleVehicles = (() => {
     const isAlly = opts.team !== 'enemy';
     const isHeroTank = Boolean(opts.isHeroTank);
     const isEnemyAce = Boolean(opts.isEnemyAce);
-    const isAir = unitType === 'heli' || unitType === 'drone';
+    const isAir = unitType === 'heli' || unitType === 'drone' || unitType === 'gunship';
     const heroStyle = opts.heroStyle || 'vanguard';
     const pal = getPalette(isAlly, opts.enemyPalette || null);
     const scale = opts.scale !== undefined
@@ -1290,10 +1510,18 @@ window.BattleVehicles = (() => {
       drawStandardTankVehicle(ctx, pal, walkPhase, localAim, recoil, isReady);
     } else if (unitType === 'heli') {
       drawHelicopter(ctx, pal, recoil, now);
+    } else if (unitType === 'flamer') {
+      drawFlamerTank(ctx, pal, walkPhase, localAim, recoil);
     } else if (unitType === 'drone') {
       drawCombatDrone(ctx, pal, recoil, now);
+    } else if (unitType === 'arty') {
+      drawArtilleryVehicle(ctx, pal, walkPhase, localAim, recoil, isReady);
     } else if (unitType === 'heavy') {
       drawHeavySiegeTank(ctx, pal, walkPhase, localAim, recoil, isReady);
+    } else if (unitType === 'railgun') {
+      drawRailgunDestroyer(ctx, pal, walkPhase, localAim, recoil, isReady);
+    } else if (unitType === 'gunship') {
+      drawHeavyGunship(ctx, pal, recoil, now);
     } else {
       drawMlrsVehicle(ctx, pal, localAim, recoil, isReady, isArmed);
     }
@@ -1687,6 +1915,21 @@ window.BattleVehicles = (() => {
       ctx.beginPath();
       ctx.arc(0, -4, 2.1, 0, Math.PI * 2);
       ctx.fill();
+    } else if (p.kind === 'flame') {
+      const grad = ctx.createRadialGradient(0, 0, 1, 0, 0, 9);
+      grad.addColorStop(0, '#fef9c3');
+      grad.addColorStop(0.5, '#f97316');
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+    } else if (p.kind === 'rail') {
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#38bdf8';
+      roundedRectPath(ctx, -2.5, -18, 5, 36, 2.5);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-1.1, -17, 2.2, 30);
     } else if (p.kind === 'rocket') {
       // Arcing MLRS Rocket with fiery exhaust tail!
       const altScale = 1 + (p.altitude || 0) * 0.55;
@@ -1705,16 +1948,26 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
-  function renderHeroPortraitCanvas(canvasEl, heroStyle = 'vanguard', scale = 0.68) {
+  function renderHeroPortraitCanvas(canvasEl, heroStyle = 'vanguard', scale = 0.72) {
     if (!canvasEl) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvasEl.getBoundingClientRect();
+    const cssSize = Math.max(36, Math.round(Math.min(rect.width || 44, rect.height || 44)));
+    const targetPx = Math.round(cssSize * dpr);
+    if (canvasEl.width !== targetPx || canvasEl.height !== targetPx) {
+      canvasEl.width = targetPx;
+      canvasEl.height = targetPx;
+    }
     const ctx = canvasEl.getContext('2d');
-    ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-    drawVehicle(ctx, canvasEl.width / 2, canvasEl.height / 2 + 4, {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssSize, cssSize);
+    const fitScale = (cssSize / 68) * (scale / 0.72);
+    drawVehicle(ctx, cssSize / 2, cssSize / 2 + 3, {
       unitType: 'tank',
       team: 'ally',
       isHeroTank: true,
       heroStyle,
-      scale,
+      scale: fitScale,
       walkPhase: 0,
       heading: 0,
       aimAngle: -0.15,
