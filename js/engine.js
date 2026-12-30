@@ -343,8 +343,8 @@ window.BattleEngine = (() => {
 
       if (cfg.hasRiver && this.mode === 'campaign') {
         this.river = {
-          y: 382, h: 76,
-          bridges: [{ x: 148, w: 96 }, { x: 392, w: 96 }]
+          y: 382, h: 72,
+          bridges: [{ x: 148, w: 118 }, { x: 392, w: 118 }]
         };
       } else {
         this.river = null;
@@ -352,13 +352,13 @@ window.BattleEngine = (() => {
 
       this.obstacles = this._buildObstacles(cfg);
 
-      // Spawn Host Hero Tank & Either Guest Hero Tank (1:1 Multi) OR Enemy Ace Tank (Single)
-      this.hero = this._createHeroTank('ally', this.heroStyle, W / 2, H - 135, 0);
+      // Spawn Host Hero Tank just outside Base Repair zone (so Base +HP healing requires intentional pullback!)
+      this.hero = this._createHeroTank('ally', this.heroStyle, W / 2, H - 156, 0);
       this.heroRespawnTimer = 0;
 
       if (isMultiHost) {
         this.enemyAce = null;
-        this.guestHero = this._createHeroTank('enemy', this.oppHeroStyle, W / 2, 135, Math.PI);
+        this.guestHero = this._createHeroTank('enemy', this.oppHeroStyle, W / 2, 156, Math.PI);
         this.guestRespawnTimer = 0;
       } else {
         this.guestHero = null;
@@ -547,7 +547,7 @@ window.BattleEngine = (() => {
       }
       if (this.surge < 100 || this.surgeCd > 0) return false;
       this.surge = 0;
-      this.surgeCd = SURGE_COOLDOWN_SEC;
+      this.surgeCd = this.levelCfg.surgeCooldown || SURGE_COOLDOWN_SEC;
       this._spawnSurgeSquad('ally');
       BattleAudio.deployUnit();
       BattleAudio.flagCapture(true);
@@ -557,22 +557,40 @@ window.BattleEngine = (() => {
     }
 
     _spawnSurgeSquad(team) {
-      const lv = this.levelCfg.level;
+      const cfg = this.levelCfg;
+      const lv = cfg.level;
       const isMulti = this.mode === 'multi_host';
-      // Balanced 4-unit elite tactical reinforcement squad (not overwhelming spam!)
-      const waveUnits = isMulti
-        ? ['gunship', 'railgun', 'heavy', 'flamer']
-        : lv >= 68
-          ? ['gunship', 'railgun', 'heavy', 'flamer']
-          : lv >= 35
-            ? ['heli', 'heavy', 'arty', 'drone']
-            : lv >= 16
-              ? ['heli', 'drone', 'tank', 'flamer']
-              : ['heli', 'tank', 'apc', 'light'];
+      // Level-matched reinforcement squad (never spawns locked tech early, respects soft army cap!)
+      let waveUnits;
+      if (isMulti) {
+        waveUnits = ['gunship', 'railgun', 'heavy', 'flamer'];
+      } else if (lv >= 74) {
+        waveUnits = ['gunship', 'railgun', 'heavy', 'flamer'];
+      } else if (lv >= 56) {
+        waveUnits = ['railgun', 'heavy', 'arty', 'heli'];
+      } else if (lv >= 40) {
+        waveUnits = ['heavy', 'arty', 'drone', 'heli'];
+      } else if (lv >= 28) {
+        waveUnits = ['arty', 'drone', 'tank', 'heli'];
+      } else if (lv >= 19) {
+        waveUnits = ['drone', 'flamer', 'tank'];
+      } else if (lv >= 12) {
+        waveUnits = ['flamer', 'tank', 'heli'];
+      } else if (lv >= 5) {
+        waveUnits = ['tank', 'heli', 'apc'];
+      } else {
+        waveUnits = ['heli', 'apc', 'light'];
+      }
+
+      const targetSize = cfg.surgeSquadSize || waveUnits.length;
+      const curTeamAlive = this.units.filter((u) => u.team === team && u.alive).length;
+      const maxCap = (team === 'ally' ? cfg.allyMaxUnits : cfg.enemyMaxUnits) + 3;
+      const spawnSlots = Math.max(2, Math.min(targetSize, maxCap - curTeamAlive));
+      const finalWave = waveUnits.slice(0, spawnSlots);
 
       const baseY = team === 'ally' ? (H - 104) : 104;
-      waveUnits.forEach((uType, idx) => {
-        const sx = 110 + (idx / Math.max(1, waveUnits.length - 1)) * (W - 220);
+      finalWave.forEach((uType, idx) => {
+        const sx = 110 + (idx / Math.max(1, finalWave.length - 1)) * (W - 220);
         const sy = baseY + (team === 'ally' ? -(idx % 2) * 24 : (idx % 2) * 24);
         this._spawnUnit(team, uType, sx, sy);
         this._spawnBurst(sx, sy, team === 'ally' ? '#38bdf8' : '#f87171', 9);
@@ -696,7 +714,7 @@ window.BattleEngine = (() => {
       }
       if (pkt.surge && this.guestSurge >= 100 && this.guestSurgeCd <= 0) {
         this.guestSurge = 0;
-        this.guestSurgeCd = SURGE_COOLDOWN_SEC;
+        this.guestSurgeCd = this.levelCfg.surgeCooldown || SURGE_COOLDOWN_SEC;
         this._spawnSurgeSquad('enemy');
         if (this.cb.onBanner) this.cb.onBanner(BattleI18N.t('bannerOppSurge'));
       }
@@ -817,7 +835,7 @@ window.BattleEngine = (() => {
       if (!this.hero || !this.hero.alive) {
         this.heroRespawnTimer -= dt;
         if (this.heroRespawnTimer <= 0) {
-          this.hero = this._createHeroTank('ally', this.heroStyle, W / 2, H - 135, 0);
+          this.hero = this._createHeroTank('ally', this.heroStyle, W / 2, H - 156, 0);
           BattleAudio.deployUnit();
           this._spawnBurst(this.hero.x, this.hero.y, '#facc15', 18);
           if (this.cb.onBanner) this.cb.onBanner(BattleI18N.t('bannerHeroBack'));
@@ -879,15 +897,15 @@ window.BattleEngine = (() => {
         }
       }
 
-      h.repairing = dist(h.x, h.y, this.allyHq.x, this.allyHq.y) < 125 && h.hp < h.maxHp;
-      if (h.repairing) h.hp = Math.min(h.maxHp, h.hp + 3.0 * dt);
+      h.repairing = dist(h.x, h.y, this.allyHq.x, this.allyHq.y) < 96 && h.hp < h.maxHp;
+      if (h.repairing) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.12 * dt);
     }
 
     _updateGuestHero(dt) {
       if (!this.guestHero || !this.guestHero.alive) {
         this.guestRespawnTimer -= dt;
         if (this.guestRespawnTimer <= 0) {
-          this.guestHero = this._createHeroTank('enemy', this.oppHeroStyle, W / 2, 135, Math.PI);
+          this.guestHero = this._createHeroTank('enemy', this.oppHeroStyle, W / 2, 156, Math.PI);
           this._spawnBurst(this.guestHero.x, this.guestHero.y, '#f87171', 18);
         }
         return;
@@ -929,8 +947,8 @@ window.BattleEngine = (() => {
         if (g.reload <= 0) this._tryHeroTankFire(g, this.oppHeroStyle, nearest.x, nearest.y);
       }
 
-      g.repairing = dist(g.x, g.y, this.enemyHq.x, this.enemyHq.y) < 125 && g.hp < g.maxHp;
-      if (g.repairing) g.hp = Math.min(g.maxHp, g.hp + 3.0 * dt);
+      g.repairing = dist(g.x, g.y, this.enemyHq.x, this.enemyHq.y) < 96 && g.hp < g.maxHp;
+      if (g.repairing) g.hp = Math.min(g.maxHp, g.hp + g.maxHp * 0.12 * dt);
     }
 
     _tryHeroFire(tx, ty) {
@@ -1211,13 +1229,14 @@ window.BattleEngine = (() => {
       if (!tgt) return;
       hq.turretAngle = lerpAngle(hq.turretAngle, angleUp(tgt.x - hq.x, tgt.y - hq.y), Math.min(1, dt * 8));
       if (hq.reload <= 0) {
-        hq.reload = 1.25; hq.recoil = 0.9;
+        hq.reload = 1.20; hq.recoil = 0.9;
         const dx = tgt.x - hq.x, dy = tgt.y - hq.y, d = Math.hypot(dx, dy) || 1;
+        const turretDmg = 2.8 * (this.levelCfg.baseScale || 1.0);
         this.projectiles.push({
           team, kind: 'shell',
           x: hq.x + (dx / d) * 32, y: hq.y + (dy / d) * 32,
           vx: (dx / d) * 530, vy: (dy / d) * 530,
-          damage: 2.8, splashRadius: 0, isSplash: false, life: 1.15
+          damage: turretDmg, splashRadius: 0, isSplash: false, life: 1.15
         });
         BattleAudio.fireWeapon('apc', false);
       }
@@ -1282,7 +1301,7 @@ window.BattleEngine = (() => {
             const by = p.isPrimaryShockwave ? p.blastCenterY : p.y;
             const br = p.isPrimaryShockwave ? p.splashRadius : p.splashRadius * 0.52;
             const dmg = p.isPrimaryShockwave ? p.damage * 1.45 : p.damage * 0.45;
-            this._detonateSplash(bx, by, br, dmg, p.team, true);
+            this._detonateSplash(bx, by, br, dmg, p.team, true, p.isPrimaryShockwave);
             this.projectiles.splice(i, 1);
           }
           continue;
@@ -1316,7 +1335,7 @@ window.BattleEngine = (() => {
         const targetHq = p.team === 'ally' ? this.enemyHq : this.allyHq;
         if (Math.abs(p.x - targetHq.x) <= 56 && Math.abs(p.y - targetHq.y) <= 26) {
           if (!(this.mode === 'survival' && p.team === 'ally')) {
-            const hqDmg = p.isHeroShot ? (p.damage * 1.25) : (p.damage * 0.65);
+            const hqDmg = p.isHeroShot ? (p.damage * 1.85) : (p.damage * 0.82);
             this._damageHq(targetHq, hqDmg, p.team === 'enemy');
           }
           this._spawnBurst(p.x, p.y, '#fb923c', 7);
@@ -1365,7 +1384,7 @@ window.BattleEngine = (() => {
       }
     }
 
-    _detonateSplash(x, y, radius, damage, team, isMlrs) {
+    _detonateSplash(x, y, radius, damage, team, isMlrs, isPrimaryMlrs = false) {
       if (isMlrs) {
         BattleAudio.mlrsImpact(team === 'ally');
         this.screenShake = Math.max(this.screenShake, 8.5);
@@ -1393,7 +1412,18 @@ window.BattleEngine = (() => {
       const oppHq = team === 'ally' ? this.enemyHq : this.allyHq;
       if (dist(x, y, oppHq.x, oppHq.y) <= radius + 44) {
         if (!(this.mode === 'survival' && team === 'ally')) {
-          this._damageHq(oppHq, damage * 0.34, team === 'enemy');
+          let hqHitDmg;
+          if (isMlrs) {
+            // Level-normalized HQ damage: MLRS excels at obliterating enemy waves & finishing bases,
+            // while preventing AFK direct-HQ bombing cheese on late levels!
+            const ratio = this.levelCfg.mlrsHqDmgRatio || 0.20;
+            const subScale = isPrimaryMlrs ? 1.0 : 0.42;
+            const cap = oppHq.maxHp * (isPrimaryMlrs ? 0.055 : 0.011);
+            hqHitDmg = Math.min(cap, damage * ratio * subScale);
+          } else {
+            hqHitDmg = damage * 0.30;
+          }
+          this._damageHq(oppHq, hqHitDmg, team === 'enemy');
         }
       }
     }
@@ -1408,39 +1438,42 @@ window.BattleEngine = (() => {
         if (this.craters.length > 30) this.craters.shift();
       }
 
+      const surgeMult = this.levelCfg.surgeGainMult || 1.0;
+
       if (u.isHero) {
         BattleAudio.destroyVehicle(false, true);
-        this.heroRespawnTimer = 4.0;
+        const respSec = this.levelCfg.heroRespawnSec || 4.0;
+        this.heroRespawnTimer = respSec;
         this.screenShake = 8;
         if (this.mode === 'multi_host') {
           this.guestKills += 1;
-          this.guestSurge = Math.min(100, this.guestSurge + 12);
+          this.guestSurge = Math.min(100, this.guestSurge + 12 * surgeMult);
         }
-        if (this.cb.onBanner) this.cb.onBanner(BattleI18N.t('bannerHeroRespawn', { sec: 4 }));
+        if (this.cb.onBanner) this.cb.onBanner(BattleI18N.t('bannerHeroRespawn', { sec: Math.ceil(respSec) }));
       } else if (u.isGuestHero) {
         BattleAudio.destroyVehicle(true, false);
-        this.guestRespawnTimer = 4.0;
+        this.guestRespawnTimer = this.levelCfg.heroRespawnSec || 4.0;
         this.kills += 1;
-        this.surge = Math.min(100, this.surge + 12);
+        this.surge = Math.min(100, this.surge + 12 * surgeMult);
         this.floatingTexts.push({ x: u.x, y: u.y - 16, text: '💥 HERO KO!', color: '#fde047', life: 1.2 });
       } else if (u.isEnemyAce) {
         BattleAudio.destroyVehicle(true, false);
         this.kills += 1;
-        this.surge = Math.min(100, this.surge + 14);
-        this.enemyAceRespawnTimer = 9.5;
+        this.surge = Math.min(100, this.surge + 14 * surgeMult);
+        this.enemyAceRespawnTimer = this.levelCfg.enemyAceRespawnSec || 9.5;
         this.screenShake = 9;
         this.floatingTexts.push({ x: u.x, y: u.y - 16, text: '👑 ACE KO!', color: '#fde047', life: 1.3 });
         if (this.cb.onBanner) this.cb.onBanner(BattleI18N.t('bannerAceDown'));
       } else if (u.team === 'enemy') {
         BattleAudio.destroyVehicle(true, false);
         this.kills += 1;
-        this.surge = Math.min(100, this.surge + (u.surgeReward || 4));
+        this.surge = Math.min(100, this.surge + (u.surgeReward || 4) * surgeMult);
         this.floatingTexts.push({ x: u.x, y: u.y - 10, text: '+KILL', color: '#fde047', life: 0.72 });
       } else {
         BattleAudio.destroyVehicle(false, false);
         if (this.mode === 'multi_host') {
           this.guestKills += 1;
-          this.guestSurge = Math.min(100, this.guestSurge + (u.surgeReward || 4));
+          this.guestSurge = Math.min(100, this.guestSurge + (u.surgeReward || 4) * surgeMult);
         }
       }
     }
@@ -1720,6 +1753,15 @@ window.BattleEngine = (() => {
         });
       });
 
+      // Hero Commander Overhead Marker (always readable above air units!)
+      if (snap.g) {
+        const [x, y, , , hp, mhp] = snap.g;
+        BattleVehicles.drawHeroOverlay(ctx, W - x, H - y, {
+          hp, maxHp: mhp, dashReady: snap.gDashCd <= 0.05,
+          label: BattleI18N.t('canvasMyTankTag'), now
+        });
+      }
+
       // Projectiles
       snap.p.forEach(([tm, kind, x, y, vx, vy, alt, sp]) => {
         BattleVehicles.drawProjectile(ctx, {
@@ -1830,6 +1872,15 @@ window.BattleEngine = (() => {
           heading: u.heading, turretWorldAngle: u.turretAngle, recoil: u.recoil, hp: u.hp, maxHp: u.maxHp
         });
       });
+
+      // Hero Tank Overhead Commander Marker (ALWAYS visible above air units!)
+      if (this.hero && this.hero.alive) {
+        BattleVehicles.drawHeroOverlay(ctx, this.hero.x, this.hero.y, {
+          hp: this.hero.hp, maxHp: this.hero.maxHp,
+          repairing: this.hero.repairing, dashReady: this.hero.dashCd <= 0.05,
+          label: BattleI18N.t('canvasMyTankTag'), now
+        });
+      }
 
       this.projectiles.forEach((p) => BattleVehicles.drawProjectile(ctx, p));
 

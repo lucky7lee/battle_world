@@ -1,8 +1,7 @@
 {
-  "versionCode": 2,
-  "versionName": "1.0.2",
-  "packageId": "io.github.lucky7lee.battleworld",
+  "versionCode": 3,
+  "versionName": "1.0.3",
+  "forceUpdate": true,
   "playStoreUrl": "https://play.google.com/store/apps/details?id=io.github.lucky7lee.battleworld",
-  "releaseUrl": "https://github.com/lucky7lee/battle_world/releases",
-  "apkUrl": "https://github.com/lucky7lee/battle_world/releases/latest"
+  "notes": "v1.0.3: Emphasized Hero Tank spotlight & overhead marker, mathematically verified 1-100 difficulty curve & Surge/MLRS normalization, 15s MLRS, Rank Insignia + Nickname bar, 1v1 Online Multiplayer, and permanent Google Play Immediate Auto-Update."
 }

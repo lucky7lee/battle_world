@@ -20,7 +20,7 @@ window.BattleVehicles = (() => {
     gunship: 1.04,
     mlrs:    0.96
   };
-  const HERO_TANK_SCALE = 1.04;
+  const HERO_TANK_SCALE = 1.13;
   const ENEMY_ACE_SCALE = 1.04;
 
   const UNIT_RADIUS = {
@@ -36,7 +36,7 @@ window.BattleVehicles = (() => {
     gunship: 22,
     mlrs:    22
   };
-  const HERO_TANK_RADIUS = 21;
+  const HERO_TANK_RADIUS = 22;
 
   // 3 Selectable Hero Commander Tank Specs (hangar stat bars + combat physics)
   const HERO_TANK_SPECS = {
@@ -45,11 +45,11 @@ window.BattleVehicles = (() => {
       fire: 84,
       armor: 76,
       speed: 82,
-      maxHp: 24,
-      speedPx: 148,
-      reloadSec: 0.68,
-      damage: 3.4,
-      projSpeed: 650,
+      maxHp: 26,
+      speedPx: 152,
+      reloadSec: 0.64,
+      damage: 3.70,
+      projSpeed: 660,
       splashRadius: 0,
       twinShot: false,
       dashCooldown: 4.0
@@ -59,11 +59,11 @@ window.BattleVehicles = (() => {
       fire: 94,
       armor: 98,
       speed: 66,
-      maxHp: 33,
-      speedPx: 122,
-      reloadSec: 0.96,
-      damage: 4.5,
-      projSpeed: 540,
+      maxHp: 35,
+      speedPx: 124,
+      reloadSec: 0.94,
+      damage: 4.8,
+      projSpeed: 550,
       splashRadius: 48,
       twinShot: false,
       dashCooldown: 4.5
@@ -1442,21 +1442,46 @@ window.BattleVehicles = (() => {
     if (showHud) {
       if (isHeroTank) {
         const theme = getHeroTheme(heroStyle);
-        const pulse = 0.88 + Math.sin(now * 0.008) * 0.12;
-        const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 36 * pulse);
-        aura.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
-        aura.addColorStop(0.55, 'rgba(56, 189, 248, 0.2)');
+        const pulse = 0.90 + Math.sin(now * 0.008) * 0.10;
+        // High-contrast Commander Spotlight Aura (unmistakable at a glance!)
+        const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 42 * pulse);
+        aura.addColorStop(0, 'rgba(254, 240, 138, 0.58)');
+        aura.addColorStop(0.48, 'rgba(56, 189, 248, 0.34)');
+        aura.addColorStop(0.82, 'rgba(250, 204, 21, 0.16)');
         aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
         ctx.fillStyle = aura;
-        ctx.beginPath(); ctx.arc(0, 0, 36 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, 42 * pulse, 0, Math.PI * 2); ctx.fill();
 
+        // Crisp solid luminous inner ring hugging the Hero Tank silhouette
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath(); ctx.arc(0, 0, 24.2, 0, Math.PI * 2); ctx.stroke();
+
+        // Rotating segmented golden command ring
         ctx.save();
-        ctx.rotate(now * 0.0022);
-        ctx.strokeStyle = theme.gold;
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([10, 6]);
-        ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.stroke();
+        ctx.rotate(now * 0.0024);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.8;
+        ctx.setLineDash([11, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
+        ctx.restore();
+
+        // 4 Sharp pulsing tactical corner lock-on brackets (⌜ ⌝ ⌞ ⌟)
+        const bDist = 31.5 * (0.95 + Math.sin(now * 0.009) * 0.05);
+        const bLen = 8.5;
+        ctx.save();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+          ctx.beginPath();
+          ctx.moveTo(sx * bDist, sy * (bDist - bLen));
+          ctx.lineTo(sx * bDist, sy * bDist);
+          ctx.lineTo(sx * (bDist - bLen), sy * bDist);
+          ctx.stroke();
+        });
         ctx.restore();
       } else if (isEnemyAce) {
         const pulse = 0.88 + Math.sin(now * 0.01) * 0.12;
@@ -1529,7 +1554,8 @@ window.BattleVehicles = (() => {
     ctx.restore();
 
     // Unscaled crisp HUD overlays (HP bar, Ace Boss crown tag, & field-repair pulse)
-    if (deadAlpha >= 1 && showHud) {
+    // Note: Hero Tank's prominent tag + HP bar are rendered via drawHeroOverlay() ABOVE air units!
+    if (deadAlpha >= 1 && showHud && !isHeroTank) {
       if (isEnemyAce) {
         ctx.save();
         ctx.font = '900 9.5px "Chakra Petch", "Noto Sans KR", sans-serif';
@@ -1548,9 +1574,9 @@ window.BattleVehicles = (() => {
         ctx.restore();
       }
 
-      if (hp < maxHp || isHeroTank || isEnemyAce) {
-        const barW = (isHeroTank || isEnemyAce) ? 38 : 24;
-        const barH = (isHeroTank || isEnemyAce) ? 5 : 3.6;
+      if (hp < maxHp || isEnemyAce) {
+        const barW = isEnemyAce ? 38 : 24;
+        const barH = isEnemyAce ? 5 : 3.6;
         const by = y + uRad + 5;
         const ratio = Math.max(0, Math.min(1, hp / maxHp));
         ctx.save();
@@ -1562,18 +1588,93 @@ window.BattleVehicles = (() => {
         ctx.fill();
         ctx.restore();
       }
-
-      if (repairing) {
-        const rPulse = 0.65 + Math.sin(now * 0.012) * 0.35;
-        ctx.save();
-        ctx.globalAlpha = rPulse;
-        ctx.fillStyle = '#4ade80';
-        ctx.font = '900 11px "Chakra Petch", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('+HP', x, y - uRad - 10);
-        ctx.restore();
-      }
     }
+  }
+
+  /**
+   * Dedicated Hero Tank Overhead Commander Marker — rendered ABOVE all air units
+   * so players ALWAYS spot their own Hero Tank in 0.1 seconds even in chaotic 100-Lv battles!
+   */
+  function drawHeroOverlay(ctx, x, y, opts = {}) {
+    const hp = opts.hp !== undefined ? opts.hp : 10;
+    const maxHp = opts.maxHp || 10;
+    const repairing = Boolean(opts.repairing);
+    const dashReady = opts.dashReady !== undefined ? Boolean(opts.dashReady) : false;
+    const label = opts.label || '★ MY TANK';
+    const now = opts.now || Date.now();
+    const uRad = HERO_TANK_RADIUS;
+    const bob = Math.sin(now * 0.0085) * 2.4;
+
+    ctx.save();
+    // 1. Floating Commander Tag Capsule + Downward Pointer Arrow
+    ctx.font = '900 10.5px "Noto Sans KR", "Chakra Petch", sans-serif';
+    const tw = Math.max(54, ctx.measureText(label).width + 14);
+    const tagH = 16;
+    const ty = y - uRad - 31 + bob;
+
+    ctx.shadowColor = 'rgba(250, 204, 21, 0.55)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(12, 23, 42, 0.94)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.8;
+    roundedRectPath(ctx, x - tw / 2, ty, tw, tagH, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Gold downward pointer triangle pointing directly at Hero Tank
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(x - 4.5, ty + tagH + 1);
+    ctx.lineTo(x + 4.5, ty + tagH + 1);
+    ctx.lineTo(x, ty + tagH + 6.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, ty + tagH / 2 + 0.5);
+
+    // 2. Crisp Gold-Trimmed Hero Tank HP Bar underneath
+    const barW = 46;
+    const barH = 6;
+    const by = y + uRad + 8;
+    const ratio = Math.max(0, Math.min(1, hp / maxHp));
+    ctx.fillStyle = 'rgba(8, 14, 24, 0.94)';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.3;
+    roundedRectPath(ctx, x - barW / 2 - 1.5, by - 1.5, barW + 3, barH + 3, 3.5);
+    ctx.fill();
+    ctx.stroke();
+
+    const hpColor = ratio > 0.55 ? '#22c55e' : (ratio > 0.28 ? '#facc15' : '#ef4444');
+    ctx.fillStyle = hpColor;
+    if (ratio > 0) {
+      roundedRectPath(ctx, x - barW / 2, by, Math.max(3, barW * ratio), barH, 2.2);
+      ctx.fill();
+    }
+
+    // Subtle cyan Boost-Ready indicator pip on right edge of HP bar
+    if (dashReady) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(x + barW / 2 + 5.5, by + barH / 2, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3. Base Field Repair Pulse (+HP)
+    if (repairing) {
+      const rPulse = 0.65 + Math.sin(now * 0.012) * 0.35;
+      ctx.globalAlpha = rPulse;
+      ctx.fillStyle = '#4ade80';
+      ctx.strokeStyle = '#052e16';
+      ctx.lineWidth = 2.6;
+      ctx.font = '900 11.5px "Chakra Petch", sans-serif';
+      ctx.strokeText('+HP', x, ty - 6);
+      ctx.fillText('+HP', x, ty - 6);
+    }
+    ctx.restore();
   }
 
   // ==================== COMMAND HQ FORTRESS (ALLY & ENEMY BASES) ====================
@@ -1990,6 +2091,7 @@ window.BattleVehicles = (() => {
     getUnitScale,
     getUnitRadius,
     drawVehicle,
+    drawHeroOverlay,
     drawHqFortress,
     drawCaptureFlag,
     drawRiverAndBridges,
