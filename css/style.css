@@ -1338,7 +1338,100 @@ html, body {
   text-overflow: ellipsis;
 }
 
-/* ==================== RESPONSIVE SMARTPHONE-FIRST PORTRAIT UI ==================== */
+/* ==================== DEDICATED COMMANDER PROFILE & RANK BAR ==================== */
+.commander-profile-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgba(18, 27, 21, 0.96), rgba(11, 17, 14, 0.98));
+  border: 1.5px solid rgba(234, 179, 8, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+}
+
+.cpb-rank-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.rank-badge-prominent {
+  width: 34px;
+  height: 31px;
+  flex-shrink: 0;
+}
+.rank-badge-prominent svg { width: 100%; height: 100%; display: block; }
+
+.rank-title-pill {
+  font-size: 11px;
+  font-weight: 900;
+  color: #fef08a;
+  background: rgba(234, 179, 8, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  border-radius: 8px;
+  padding: 2px 7px;
+  white-space: nowrap;
+}
+
+.callsign-input-main {
+  flex: 1;
+  min-width: 96px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(148, 163, 146, 0.45);
+  background: rgba(24, 34, 27, 0.95);
+  color: #ffffff;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 0 10px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.callsign-input-main::placeholder {
+  color: #93a795;
+  font-weight: 700;
+}
+.callsign-input-main:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2.5px rgba(250, 204, 21, 0.24);
+}
+
+@keyframes nickShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.callsign-input-main.nick-required-shake {
+  border-color: #f87171 !important;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.35) !important;
+  animation: nickShake 0.38s ease;
+}
+
+.cpb-stats-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+/* Compact Horizontal Sub-Launch Buttons (1:1 Multi + Endless) */
+.sub-ico { font-size: 16px; line-height: 1; flex-shrink: 0; }
+.sub-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+/* ==================== RESPONSIVE SMARTPHONE-FIRST SINGLE-SCREEN PORTRAIT UI ==================== */
 @media (max-width: 780px) {
   .app-shell {
     padding: max(4px, env(safe-area-inset-top)) 6px max(5px, env(safe-area-inset-bottom)) 6px;
@@ -1348,161 +1441,166 @@ html, body {
   .war-room-shell {
     max-height: 100%;
     height: 100%;
-    gap: 6px;
-    padding-bottom: 4px;
+    gap: 5px;
+    padding-bottom: 2px;
   }
 
-  /* Sleek Compact 2-Row Mobile Command Header */
+  /* Ultra-Clean Single-Row Mobile Brand Header */
   .cmd-topbar {
-    padding: 6px 9px;
+    padding: 5px 8px;
     gap: 5px;
-    border-radius: 13px;
+    border-radius: 12px;
+    flex-wrap: nowrap;
   }
   .cmd-logo-emblem {
-    width: 30px;
-    height: 30px;
-    font-size: 15px;
-    border-radius: 9px;
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+    border-radius: 8px;
   }
-  .cmd-title { font-size: 16.5px; }
-  .cmd-version-tag { font-size: 8.5px; padding: 1px 6px; }
+  .cmd-title { font-size: 15px; letter-spacing: 0.04em; }
+  .cmd-version-tag { display: none; }
   .cmd-tagline { display: none; }
-  .cmd-topbar-right {
-    width: 100%;
-    justify-content: space-between;
-    gap: 5px;
+  .cmd-icon-btn { width: 26px; height: 26px; font-size: 12.5px; border-radius: 7px; }
+  .lang-btn { font-size: 9px; padding: 2.5px 5px; }
+
+  /* Dedicated Commander Profile Bar (Rank + Prominent Nickname + Device Record) */
+  .commander-profile-bar {
+    padding: 5px 8px;
+    gap: 6px;
+    border-radius: 12px;
   }
-  .cmd-profile-chip {
-    flex: 1;
-    padding: 3px 6px;
-    gap: 5px;
-    min-width: 0;
-  }
-  .rank-badge-mini { width: 24px; height: 22px; }
-  .callsign-input {
-    flex: 1;
-    min-width: 70px;
-    max-width: 112px;
-    height: 23px;
-    font-size: 11px;
-    padding: 0 6px;
+  .rank-badge-prominent { width: 30px; height: 27px; }
+  .rank-title-pill { font-size: 10px; padding: 1.5px 5.5px; }
+  .callsign-input-main {
+    height: 29px;
+    font-size: 12px;
+    padding: 0 8px;
+    border-radius: 8px;
   }
   .stars-pill { font-size: 9.5px; white-space: nowrap; }
   .rec-mini { font-size: 8.8px; white-space: nowrap; }
-  .cmd-icon-btn { width: 27px; height: 27px; font-size: 13px; border-radius: 8px; }
-  .lang-btn { font-size: 9.2px; padding: 3px 5.5px; }
 
-  /* Mobile Main Screen: Hero Tank Hangar FIRST (undistorted full-width!) -> 100-Level Selector */
+  /* Mobile Main Screen: Hero Tank Hangar FIRST -> 100-Level Map (Fits 1 Screen!) */
   .war-room-grid {
     grid-template-columns: 1fr;
-    gap: 6px;
+    gap: 5px;
   }
   .hangar-panel { order: -1; }
 
   .wr-panel {
-    padding: 8px 9px;
+    padding: 7px 8px;
     border-radius: 13px;
-    gap: 6px;
+    gap: 5px;
   }
   .panel-kicker { display: none; }
-  .panel-head h2 { font-size: 13px; }
+  .panel-head h2 { font-size: 12.2px; }
 
-  /* Full-width Undistorted Tank Hangar Showcase on Mobile (ZERO Squishing!) */
+  /* Full-width Undistorted 1:1 Tank Hangar Showcase */
   .hangar-body-grid {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
   .hangar-viewport {
     width: 100%;
-    height: 88px;
-    border-radius: 11px;
+    height: 76px;
+    border-radius: 10px;
   }
   .hangar-overlay-label {
-    left: 10px;
+    left: 9px;
     bottom: auto;
     top: 50%;
     transform: translateY(-50%);
     max-width: 48%;
   }
-  .hangar-overlay-label strong { font-size: 13.5px; }
-  .hangar-overlay-label span { font-size: 10px; line-height: 1.25; }
+  .hangar-overlay-label strong { font-size: 12.5px; }
+  .hangar-overlay-label span { font-size: 9.5px; line-height: 1.2; }
 
-  .hangar-controls-col { gap: 5px; }
-  .tank-selector-row { gap: 5px; }
+  .hangar-controls-col { gap: 4px; }
+  .tank-selector-row { gap: 4px; }
   .tank-tab {
     flex-direction: row;
     justify-content: center;
-    padding: 4px 5px;
-    border-radius: 10px;
-    font-size: 11px;
-    gap: 5px;
+    padding: 3px 4px;
+    border-radius: 9px;
+    font-size: 10.5px;
+    gap: 4px;
   }
   .tank-tab canvas {
-    width: 34px;
-    height: 34px;
+    width: 28px;
+    height: 28px;
     aspect-ratio: 1 / 1;
   }
 
-  /* Sleek Horizontal 3-Column Stat Strip on Mobile */
+  /* Compact 3-Column Stat Strip */
   .tank-stats-box {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    padding: 5px 8px;
-    border-radius: 9px;
+    gap: 7px;
+    padding: 4px 7px;
+    border-radius: 8px;
   }
   .stat-row {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 2px;
-    font-size: 9.2px;
+    font-size: 9px;
   }
-  .stat-track { height: 5px; }
+  .stat-track { height: 4.5px; }
 
-  /* Side-by-Side Thumb Launch Buttons */
-  .launch-actions {
-    display: grid;
-    grid-template-columns: 1.4fr 0.8fr;
-    gap: 6px;
+  /* Sleek Compact 3-Mode Launch Bar */
+  .launch-actions.launch-3 {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
   }
   .btn-deploy-primary {
-    padding: 8px 10px;
-    border-radius: 11px;
+    padding: 7px 10px;
+    border-radius: 10px;
     gap: 6px;
   }
-  .dep-ico { font-size: 17px; }
-  .dep-text strong { font-size: 13px; white-space: nowrap; }
-  .dep-text small { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dep-arrow { font-size: 13px; }
+  .dep-ico { font-size: 16px; }
+  .dep-text strong { font-size: 12.8px; white-space: nowrap; }
+  .dep-text small { font-size: 9.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dep-arrow { font-size: 12px; }
+
+  .launch-sub-pair {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 5px;
+  }
+  .btn-deploy-multi,
   .btn-deploy-secondary {
-    padding: 6px 5px;
-    border-radius: 11px;
-    flex-direction: column;
+    flex-direction: row;
     justify-content: center;
-    gap: 1px;
-    font-size: 10.5px;
-    text-align: center;
+    align-items: center;
+    padding: 6px 7px;
+    border-radius: 10px;
+    gap: 5px;
+    font-size: 11px;
     white-space: nowrap;
   }
-  .btn-deploy-secondary small { font-size: 8.8px; opacity: 0.85; }
+  .sub-ico { font-size: 14px; }
+  .sub-copy strong { font-size: 11px; }
+  .sub-copy small { font-size: 8.6px; opacity: 0.88; }
 
   /* 100-Level Selector Panel on Mobile */
-  .campaign-tabs { gap: 4px; }
-  .camp-tab { padding: 3.5px 2px; font-size: 9.8px; border-radius: 8px; }
-  .camp-tab .camp-dot { width: 7px; height: 7px; }
-  .level-grid { gap: 4px; }
-  .level-tile { padding: 4.5px 2px 3.5px; border-radius: 8px; }
-  .lt-num { font-size: 11.5px; }
-  .lt-stars { font-size: 7.8px; }
-  .theater-briefing { padding: 6px 8px; gap: 4px; border-radius: 10px; }
-  .brief-biome-tag { font-size: 9px; padding: 1px 6px; }
-  .briefing-title-wrap h3 { font-size: 12px; }
-  .brief-stars { font-size: 10.5px; }
-  .meta-chip { font-size: 9.2px; padding: 1.5px 6px; }
-  .roster-chip { font-size: 8.8px; padding: 1.5px 5px; }
-  .wr-footer { font-size: 9px; padding-bottom: 1px; }
+  .campaign-tabs { gap: 3.5px; }
+  .camp-tab { padding: 3px 2px; font-size: 9.5px; border-radius: 7px; }
+  .camp-tab .camp-dot { width: 6.5px; height: 6.5px; }
+  .level-grid { gap: 3.5px; }
+  .level-tile { padding: 3.5px 2px 3px; border-radius: 7px; }
+  .lt-num { font-size: 11px; }
+  .lt-stars { font-size: 7.5px; }
+  .theater-briefing { padding: 5px 7px; gap: 3px; border-radius: 9px; }
+  .brief-biome-tag { font-size: 8.8px; padding: 1px 5px; }
+  .briefing-title-wrap h3 { font-size: 11.5px; }
+  .brief-stars { font-size: 10px; }
+  .meta-chip { font-size: 9px; padding: 1px 5.5px; }
+  .roster-chip { font-size: 8.5px; padding: 1px 4.5px; }
+  .wr-footer { font-size: 8.8px; padding-bottom: 1px; }
 
   /* ==================== SMARTPHONE BATTLEFIELD SCREEN ==================== */
   .battle-layout {
@@ -1566,9 +1664,12 @@ html, body {
 }
 
 @media (max-width: 380px) {
-  .cmd-title { font-size: 15px; }
-  .tank-tab { font-size: 10px; gap: 3px; }
-  .tank-tab canvas { width: 30px; height: 30px; }
+  .cmd-title { font-size: 13.8px; }
+  .rank-title-pill { font-size: 9.2px; padding: 1.5px 4.5px; }
+  .callsign-input-main { font-size: 11.2px; }
+  .tank-tab { font-size: 9.8px; gap: 3px; }
+  .tank-tab canvas { width: 25px; height: 25px; }
+  .sub-copy strong { font-size: 10.2px; }
   .btn-mlrs-hero { font-size: 10.5px; }
   .btn-surge-bar,
   .btn-dash-pill,
@@ -1592,11 +1693,11 @@ html, body {
 .btn-deploy-multi {
   border: 1.8px solid rgba(56, 189, 248, 0.72);
   border-radius: 13px;
-  padding: 9px 10px;
+  padding: 8px 10px;
   background: linear-gradient(135deg, #0c4a6e, #1d4ed8);
   color: #f0f9ff;
   font-family: var(--font-body);
-  font-size: 12.5px;
+  font-size: 12.2px;
   font-weight: 900;
   cursor: pointer;
   display: flex;
@@ -1608,23 +1709,6 @@ html, body {
 }
 .btn-deploy-multi:hover { filter: brightness(1.1); transform: translateY(-1px); }
 .btn-deploy-multi small { font-size: 9.5px; font-weight: 700; color: #bae6fd; }
-
-@media (max-width: 780px) {
-  .launch-actions.launch-3 {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .launch-sub-pair { gap: 5px; }
-  .btn-deploy-multi {
-    padding: 6px 5px;
-    border-radius: 11px;
-    flex-direction: column;
-    gap: 1px;
-    font-size: 10.8px;
-  }
-  .btn-deploy-multi small { font-size: 8.5px; }
-}
 
 /* Multiplayer Lobby Screen */
 .lobby-shell {

@@ -192,7 +192,8 @@ window.BattleStorage = (() => {
   }
 
   const DEFAULT_PROFILE = () => ({
-    nickname: 'Commander',
+    deviceId: 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8),
+    nickname: '',
     heroStyle: 'vanguard',
     unlockedLevel: 1,
     stars: {},
@@ -206,7 +207,11 @@ window.BattleStorage = (() => {
   function loadProfile() {
     try {
       const raw = localStorage.getItem(PROFILE_KEY);
-      if (!raw) return DEFAULT_PROFILE();
+      if (!raw) {
+        const fresh = DEFAULT_PROFILE();
+        saveProfile(fresh);
+        return fresh;
+      }
       const d = JSON.parse(raw);
       const stars = {};
       if (d.stars && typeof d.stars === 'object') {
@@ -217,8 +222,13 @@ window.BattleStorage = (() => {
           }
         });
       }
-      return {
-        nickname: typeof d.nickname === 'string' && d.nickname.trim() ? d.nickname.slice(0, 10) : 'Commander',
+      // Keep record permanently bound to this device regardless of nickname edits!
+      const rawNick = typeof d.nickname === 'string' ? d.nickname.trim().slice(0, 10) : '';
+      const cleanNick = (rawNick === 'Commander' && !d.nicknameConfirmed) ? '' : rawNick;
+      const loaded = {
+        deviceId: typeof d.deviceId === 'string' && d.deviceId ? d.deviceId : ('dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8)),
+        nickname: cleanNick,
+        nicknameConfirmed: Boolean(d.nicknameConfirmed || (cleanNick && cleanNick !== 'Commander')),
         heroStyle: ['vanguard', 'titan', 'phantom'].includes(d.heroStyle) ? d.heroStyle : 'vanguard',
         unlockedLevel: Math.max(1, Math.min(MAX_LEVEL, Number(d.unlockedLevel) || 1)),
         stars,
@@ -228,6 +238,7 @@ window.BattleStorage = (() => {
         multiWins: Math.max(0, Number(d.multiWins) || 0),
         multiLosses: Math.max(0, Number(d.multiLosses) || 0)
       };
+      return loaded;
     } catch {
       return DEFAULT_PROFILE();
     }
@@ -326,47 +337,101 @@ window.BattleStorage = (() => {
     } catch { return null; }
   }
 
-  let svgSeq = 1;
-  function getRankBadgeSvg(unlockedLevel) {
-    const gid = `bw3_rb_${svgSeq++}`;
+  // ==================== 12-TIER EVOLVING MILITARY RANK SYSTEM (Lv 1 -> Lv 100) ====================
+  const RANK_TIERS = [
+    { tier: 1,  minLv: 1,   key: 'rank1',  bg1: '#263028', bg2: '#161d17', border: '#8c7853', accent: '#cd9b6a', style: 'chev1' },
+    { tier: 2,  minLv: 4,   key: 'rank2',  bg1: '#29362b', bg2: '#18211a', border: '#a3895d', accent: '#e0b07b', style: 'chev2' },
+    { tier: 3,  minLv: 9,   key: 'rank3',  bg1: '#273832', bg2: '#17231f', border: '#cbd5e1', accent: '#e2e8f0', style: 'chev3' },
+    { tier: 4,  minLv: 15,  key: 'rank4',  bg1: '#243a3a', bg2: '#132225', border: '#e2e8f0', accent: '#f8fafc', style: 'chev3bar' },
+    { tier: 5,  minLv: 22,  key: 'rank5',  bg1: '#1e3a5f', bg2: '#102138', border: '#7dd3fc', accent: '#38bdf8', style: 'diamond1' },
+    { tier: 6,  minLv: 30,  key: 'rank6',  bg1: '#1d4ed8', bg2: '#172554', border: '#facc15', accent: '#fde047', style: 'bar1' },
+    { tier: 7,  minLv: 40,  key: 'rank7',  bg1: '#1e40af', bg2: '#131d42', border: '#fde047', accent: '#fef08a', style: 'bar2' },
+    { tier: 8,  minLv: 50,  key: 'rank8',  bg1: '#7c2d12', bg2: '#431407', border: '#facc15', accent: '#fde047', style: 'star1' },
+    { tier: 9,  minLv: 60,  key: 'rank9',  bg1: '#9a3412', bg2: '#450a0a', border: '#fde047', accent: '#fef08a', style: 'star2' },
+    { tier: 10, minLv: 70,  key: 'rank10', bg1: '#991b1b', bg2: '#450a0a', border: '#fde047', accent: '#fde047', style: 'star3' },
+    { tier: 11, minLv: 85,  key: 'rank11', bg1: '#701a75', bg2: '#2e0530', border: '#fde047', accent: '#fef08a', style: 'star4' },
+    { tier: 12, minLv: 100, key: 'rank12', bg1: '#b45309', bg2: '#7f1d1d', border: '#fef08a', accent: '#ffffff', style: 'marshal' }
+  ];
+
+  function getRankInfo(unlockedLevel, wins = 0, cleared100 = false) {
     const lv = Math.max(1, Number(unlockedLevel) || 1);
-    const starCount = lv >= 95 ? 5 : lv >= 70 ? 4 : lv >= 45 ? 3 : lv >= 20 ? 2 : lv >= 5 ? 1 : 0;
-    const bg1 = starCount >= 5 ? '#7f1d1d' : starCount >= 3 ? '#78350f' : '#1e3222';
-    const bg2 = starCount >= 5 ? '#b45309' : starCount >= 3 ? '#b45309' : '#314b34';
-    const border = starCount >= 3 ? '#fde047' : '#d9a944';
+    // Boost rank softly from multiplayer wins too, while staying grounded in 100-level progression
+    const effectiveLv = cleared100 ? 100 : Math.min(99, lv + Math.floor((Number(wins) || 0) / 8));
+    let info = RANK_TIERS[0];
+    for (let i = 0; i < RANK_TIERS.length; i++) {
+      if (effectiveLv >= RANK_TIERS[i].minLv) info = RANK_TIERS[i];
+    }
+    return info;
+  }
+
+  let svgSeq = 1;
+  function getRankBadgeSvg(unlockedLevel, wins = 0, cleared100 = false) {
+    const gid = `bw4_rb_${svgSeq++}`;
+    const r = getRankInfo(unlockedLevel, wins, cleared100);
+    const starPts = (cx, cy, rad) => {
+      const arr = [];
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 === 0 ? rad : rad * 0.44;
+        const a = (Math.PI / 5) * i - Math.PI / 2;
+        arr.push(`${(cx + Math.cos(a) * rr).toFixed(1)},${(cy + Math.sin(a) * rr).toFixed(1)}`);
+      }
+      return arr.join(' ');
+    };
 
     let inner = '';
-    if (starCount === 0) {
-      inner = `<polyline points="12,26 24,18 36,26" fill="none" stroke="#fde047" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
-    } else {
-      const pts = (cx, cy, r) => {
-        const arr = [];
-        for (let i = 0; i < 10; i++) {
-          const rad = i % 2 === 0 ? r : r * 0.45;
-          const a = (Math.PI / 5) * i - Math.PI / 2;
-          arr.push(`${(cx + Math.cos(a) * rad).toFixed(1)},${(cy + Math.sin(a) * rad).toFixed(1)}`);
-        }
-        return arr.join(' ');
-      };
-      const coords = starCount === 1 ? [[24, 22, 9.5]]
-        : starCount === 2 ? [[16, 22, 7.5], [32, 22, 7.5]]
-        : starCount === 3 ? [[12, 22, 6.2], [24, 22, 6.2], [36, 22, 6.2]]
-        : starCount === 4 ? [[16, 16, 5.5], [32, 16, 5.5], [16, 29, 5.5], [32, 29, 5.5]]
-        : [[24, 13, 5.2], [13, 21, 5.2], [35, 21, 5.2], [17, 32, 5.2], [31, 32, 5.2]];
-      coords.forEach(([cx, cy, r]) => {
-        inner += `<polygon points="${pts(cx, cy, r)}" fill="#fde047" stroke="#78350f" stroke-width="0.9"/>`;
+    if (r.style === 'chev1') {
+      inner = `<polyline points="13,26 24,17 35,26" fill="none" stroke="${r.accent}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (r.style === 'chev2') {
+      inner = `<polyline points="13,22 24,13 35,22" fill="none" stroke="${r.accent}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>`
+            + `<polyline points="13,31 24,22 35,31" fill="none" stroke="${r.accent}" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (r.style === 'chev3') {
+      inner = `<polyline points="13,18 24,10 35,18" fill="none" stroke="${r.accent}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`
+            + `<polyline points="13,26 24,18 35,26" fill="none" stroke="${r.accent}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`
+            + `<polyline points="13,34 24,26 35,34" fill="none" stroke="${r.accent}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    } else if (r.style === 'chev3bar') {
+      inner = `<polyline points="14,16 24,9 34,16" fill="none" stroke="${r.accent}" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>`
+            + `<polyline points="14,23 24,16 34,23" fill="none" stroke="${r.accent}" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>`
+            + `<polyline points="14,30 24,23 34,30" fill="none" stroke="${r.accent}" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>`
+            + `<line x1="13" y1="35" x2="35" y2="35" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>`;
+    } else if (r.style === 'diamond1') {
+      inner = `<polygon points="24,9 36,22 24,35 12,22" fill="${r.accent}" stroke="#ffffff" stroke-width="1.6"/>`
+            + `<polygon points="24,15 30,22 24,29 18,22" fill="#e0f2fe"/>`;
+    } else if (r.style === 'bar1') {
+      inner = `<rect x="20" y="9" width="8" height="26" rx="2.5" fill="${r.accent}" stroke="#78350f" stroke-width="1.3"/>`;
+    } else if (r.style === 'bar2') {
+      inner = `<rect x="13" y="9" width="7.5" height="26" rx="2.2" fill="${r.accent}" stroke="#78350f" stroke-width="1.2"/>`
+            + `<rect x="27.5" y="9" width="7.5" height="26" rx="2.2" fill="${r.accent}" stroke="#78350f" stroke-width="1.2"/>`;
+    } else if (r.style === 'star1') {
+      inner = `<polygon points="${starPts(24, 22, 11)}" fill="${r.accent}" stroke="#78350f" stroke-width="1.1"/>`;
+    } else if (r.style === 'star2') {
+      inner = `<polygon points="${starPts(16, 22, 8.2)}" fill="${r.accent}" stroke="#78350f" stroke-width="1"/>`
+            + `<polygon points="${starPts(32, 22, 8.2)}" fill="${r.accent}" stroke="#78350f" stroke-width="1"/>`;
+    } else if (r.style === 'star3') {
+      inner = `<polygon points="${starPts(24, 14, 6.8)}" fill="${r.accent}" stroke="#78350f" stroke-width="0.9"/>`
+            + `<polygon points="${starPts(14, 29, 6.8)}" fill="${r.accent}" stroke="#78350f" stroke-width="0.9"/>`
+            + `<polygon points="${starPts(34, 29, 6.8)}" fill="${r.accent}" stroke="#78350f" stroke-width="0.9"/>`;
+    } else if (r.style === 'star4') {
+      [[15, 14], [33, 14], [15, 30], [33, 30]].forEach(([cx, cy]) => {
+        inner += `<polygon points="${starPts(cx, cy, 6.4)}" fill="${r.accent}" stroke="#78350f" stroke-width="0.9"/>`;
       });
+    } else {
+      // Tier 12 Grand Marshal: Golden Crown + 5 Radiant Stars!
+      inner = `<path d="M12,17 L16,9 L24,14 L32,9 L36,17 Z" fill="#fef08a" stroke="#78350f" stroke-width="1.1"/>`
+            + `<polygon points="${starPts(24, 23, 6.2)}" fill="#ffffff" stroke="#b45309" stroke-width="0.9"/>`
+            + `<polygon points="${starPts(13, 31, 5.0)}" fill="#fde047" stroke="#78350f" stroke-width="0.8"/>`
+            + `<polygon points="${starPts(24, 34, 5.0)}" fill="#fde047" stroke="#78350f" stroke-width="0.8"/>`
+            + `<polygon points="${starPts(35, 31, 5.0)}" fill="#fde047" stroke="#78350f" stroke-width="0.8"/>`;
     }
 
     return `
       <svg viewBox="0 0 48 44" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="${bg1}"/>
-            <stop offset="100%" stop-color="${bg2}"/>
+            <stop offset="0%" stop-color="${r.bg1}"/>
+            <stop offset="100%" stop-color="${r.bg2}"/>
           </linearGradient>
         </defs>
-        <rect x="2" y="2" width="44" height="40" rx="10" fill="url(#${gid})" stroke="${border}" stroke-width="2.6"/>
+        <path d="M6,5 Q24,2 42,5 L43,25 Q43,37 24,42 Q5,37 5,25 Z" fill="url(#${gid})" stroke="${r.border}" stroke-width="2.6"/>
         ${inner}
       </svg>
     `;
@@ -377,6 +442,7 @@ window.BattleStorage = (() => {
     CAMPAIGNS,
     ENEMY_PALETTES,
     ALL_10_WEAPONS,
+    RANK_TIERS,
     getLevelConfig,
     getMultiArenaConfig,
     loadProfile,
@@ -391,6 +457,7 @@ window.BattleStorage = (() => {
     clearActiveSession,
     applyAbandonPenaltyIfActive,
     consumePenaltyNotice,
+    getRankInfo,
     getRankBadgeSvg
   };
 })();

@@ -106,7 +106,15 @@
   // ==================== 100-LEVEL WAR ROOM UI ====================
   function refreshWarRoomUI() {
     const totalStars = BattleStorage.getTotalStars(profile);
-    $('main-rank-badge').innerHTML = BattleStorage.getRankBadgeSvg(profile.unlockedLevel);
+    const cleared100 = (profile.stars[100] || 0) > 0;
+    const rankInfo = BattleStorage.getRankInfo(profile.unlockedLevel, profile.wins, cleared100);
+    const rankLabel = t(rankInfo.key);
+    const badgeEl = $('main-rank-badge');
+    badgeEl.innerHTML = BattleStorage.getRankBadgeSvg(profile.unlockedLevel, profile.wins, cleared100);
+    badgeEl.title = rankLabel;
+    const rankNameEl = $('main-rank-name');
+    if (rankNameEl) rankNameEl.textContent = rankLabel;
+
     $('main-stars-text').textContent = t('starsFmt', { cur: totalStars });
     $('main-record-text').textContent = t('recordFmt', { w: profile.wins, l: profile.losses });
     $('survival-best-chip').textContent = t('survivalBest', { n: profile.bestSurvivalWave });
@@ -311,13 +319,20 @@
   }
 
   function ensureCallsign() {
-    const val = ($('input-player-id').value || '').trim();
+    const input = $('input-player-id');
+    const val = (input.value || '').trim();
     if (!val) {
+      BattleAudio.click();
       showToast(t('toastNeedId'), 'warn');
-      $('input-player-id').focus();
+      input.classList.remove('nick-required-shake');
+      void input.offsetWidth;
+      input.classList.add('nick-required-shake');
+      input.focus();
       return false;
     }
+    input.classList.remove('nick-required-shake');
     profile.nickname = val.slice(0, 10);
+    profile.nicknameConfirmed = true;
     BattleStorage.saveProfile(profile);
     return true;
   }
@@ -819,11 +834,17 @@
 
   // ==================== WIRE UP EVENTS ====================
   function initEvents() {
-    $('input-player-id').value = profile.nickname || 'Commander';
-    $('input-player-id').addEventListener('change', () => {
-      const val = ($('input-player-id').value || '').trim();
-      if (val) { profile.nickname = val.slice(0, 10); BattleStorage.saveProfile(profile); }
-    });
+    const nickInput = $('input-player-id');
+    nickInput.value = profile.nickname || '';
+    const saveNickLive = () => {
+      const val = (nickInput.value || '').trim().slice(0, 10);
+      profile.nickname = val;
+      profile.nicknameConfirmed = Boolean(val);
+      BattleStorage.saveProfile(profile);
+      if (val) nickInput.classList.remove('nick-required-shake');
+    };
+    nickInput.addEventListener('input', saveNickLive);
+    nickInput.addEventListener('change', saveNickLive);
 
     document.querySelectorAll('.lang-btn').forEach((btn) => {
       btn.addEventListener('click', () => {

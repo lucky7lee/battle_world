@@ -18,7 +18,9 @@
 - **싱글·멀티 중도 이탈 / 비정상 종료 1패 패널티 & 멀티 몰수승 보호**
   - 싱글/멀티 모두 전투 중 철수, 앱 강제종료, 새로고침, 뒤로가기 이탈 등 비정상 종료 시 `localStorage` 세션 복구 및 즉시 검증으로 이탈자에게 **1패**를 정확히 기록·안내합니다.
   - 멀티 대전에서는 `1.5s` 하트비트 + `7.5s` 단절 감지 + 본인 오프라인 판별로 상대 이탈 시 **남은 유저에게 자동으로 몰수승(1승)**을 부여합니다.
-- **밸런스 조정된 증원(18초 쿨타임 · 4대 정예 투입) & 고정식 10초 다연장 로켓(반지름 2cm 폭격)**
+- **밸런스 조정된 증원(18초 쿨타임 · 4대 정예 투입) & 고정식 15초 다연장 로켓(반지름 2cm 폭격)**
+- **12단계 진화 군 계급 아이콘 & 기기 귀속 승/패 전적 & 필수 닉네임 입력**
+  - 이병(Lv.1) → 일병 → 상병 → 병장 → 하사 → 소위 → 대위 → 소령 → 대령 → 장군 → 사령관 → 원수(Lv.100)까지 닉네임 앞 계급 아이콘이 계속 진화하며, 승/패 전적은 기기에 영구 귀속됩니다.
 - **Android APK / Play Store AAB & 영구 Google Play 자동 업데이트**
   - `android/app/src/main/java/io/github/lucky7lee/battleworld/MainActivity.java`에 `com.google.android.play:app-update:2.1.0` (`AppUpdateType.IMMEDIATE`) 영구 삽입: 게임 실행 시 Google Play에 새 버전이 있으면 자동 업데이트 후 실행됩니다.
-  - 원클릭 빌드: `powershell -ExecutionPolicy Bypass -File build-android.ps1 -VersionCode 1 -VersionName 1.0.1`
+  - 원클릭 빌드: `powershell -ExecutionPolicy Bypass -File build-android.ps1 -VersionCode 2 -VersionName 1.0.2`

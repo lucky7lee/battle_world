@@ -10,7 +10,7 @@ window.BattleEngine = (() => {
   const W = 540;
   const H = 840;
 
-  const MLRS_CHARGE_SEC = 10.0;
+  const MLRS_CHARGE_SEC = 15.0;
   const MLRS_BLAST_RADIUS = 96; // ~2.0cm physical radius
   const SURGE_COOLDOWN_SEC = 18.0;
 
@@ -59,7 +59,7 @@ window.BattleEngine = (() => {
       this.elapsed = 0;
       this.wave = 1;
       this.waveTimer = 16;
-      this.mlrsCharge = 4.0;
+      this.mlrsCharge = 6.0;
       this.mlrsReadyNotified = false;
       this.mlrsArmed = false;
       this.mlrsStrikesUsed = 0;
@@ -76,7 +76,7 @@ window.BattleEngine = (() => {
       this.guestHero = null;
       this.guestRespawnTimer = 0;
       this.guestInput = { kx: 0, ky: 0, moveTarget: null, fireAt: null, autoFire: true };
-      this.guestMlrsCharge = 4.0;
+      this.guestMlrsCharge = 6.0;
       this.guestMlrsStrikesUsed = 0;
       this.guestSurge = 0;
       this.guestSurgeCd = 0;
@@ -297,7 +297,7 @@ window.BattleEngine = (() => {
       this.elapsed = 0;
       this.wave = 1;
       this.waveTimer = 16;
-      this.mlrsCharge = 4.0;
+      this.mlrsCharge = 6.0;
       this.mlrsReadyNotified = false;
       this.mlrsArmed = false;
       this.mlrsStrikesUsed = 0;
@@ -311,7 +311,7 @@ window.BattleEngine = (() => {
       this.moveTarget = null;
 
       this.guestInput = { kx: 0, ky: 0, moveTarget: null, fireAt: null, autoFire: true };
-      this.guestMlrsCharge = 4.0;
+      this.guestMlrsCharge = 6.0;
       this.guestMlrsStrikesUsed = 0;
       this.guestSurge = 0;
       this.guestSurgeCd = 0;

@@ -34,35 +34,37 @@
             </div>
           </div>
 
-          <div class="cmd-topbar-right">
-            <div class="cmd-profile-chip">
-              <div id="main-rank-badge" class="rank-badge-mini" title="계급"></div>
-              <input
-                type="text"
-                id="input-player-id"
-                class="callsign-input"
-                data-i18n-placeholder="idPlaceholder"
-                placeholder="사령관 콜사인"
-                maxlength="10"
-                autocomplete="off"
-              />
-              <div class="cmd-stats-mini">
-                <span id="main-stars-text" class="stars-pill">★ 0/300</span>
-                <span id="main-record-text" class="rec-mini">0승 0패</span>
-              </div>
+          <div class="cmd-controls-mini">
+            <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
+              <button type="button" class="lang-btn" data-lang="ko">한글</button>
+              <button type="button" class="lang-btn" data-lang="en">ENG</button>
+              <button type="button" class="lang-btn" data-lang="es">ESP</button>
             </div>
-
-            <div class="cmd-controls-mini">
-              <div class="lang-switcher" id="lang-switcher" role="group" aria-label="Language">
-                <button type="button" class="lang-btn" data-lang="ko">한글</button>
-                <button type="button" class="lang-btn" data-lang="en">ENG</button>
-                <button type="button" class="lang-btn" data-lang="es">ESP</button>
-              </div>
-              <button id="btn-sound-main" class="cmd-icon-btn" title="사운드" aria-label="사운드 토글">🔊</button>
-              <button id="btn-menu-guide" class="cmd-icon-btn" title="작전 교범" aria-label="작전 교범">📖</button>
-            </div>
+            <button id="btn-sound-main" class="cmd-icon-btn" title="사운드" aria-label="사운드 토글">🔊</button>
+            <button id="btn-menu-guide" class="cmd-icon-btn" title="작전 교범" aria-label="작전 교범">📖</button>
           </div>
         </header>
+
+        <!-- Dedicated Commander Profile Bar: Evolving Rank Badge + Prominent Nickname Input + Device Record -->
+        <div class="commander-profile-bar" id="commander-profile-bar">
+          <div class="cpb-rank-box" id="cpb-rank-box">
+            <div id="main-rank-badge" class="rank-badge-prominent" title="이병"></div>
+            <span id="main-rank-name" class="rank-title-pill">이병</span>
+          </div>
+          <input
+            type="text"
+            id="input-player-id"
+            class="callsign-input-main"
+            data-i18n-placeholder="idPlaceholder"
+            placeholder="닉네임 입력 (필수)"
+            maxlength="10"
+            autocomplete="off"
+          />
+          <div class="cpb-stats-box">
+            <span id="main-stars-text" class="stars-pill">★ 0/300</span>
+            <span id="main-record-text" class="rec-mini">0승 0패</span>
+          </div>
+        </div>
 
         <div class="war-room-grid">
 
@@ -142,7 +144,6 @@
               </div>
             </div>
 
-            <!-- Launch Actions: Single 100-Lv + 1:1 Multi PvP + Endless Defense -->
             <div class="launch-actions launch-3">
               <button id="btn-deploy-campaign" class="btn-deploy-primary">
                 <span class="dep-ico">⚔️</span>
@@ -155,15 +156,19 @@
 
               <div class="launch-sub-pair">
                 <button id="btn-open-multi" class="btn-deploy-multi">
-                  <span>🌐</span>
-                  <strong data-i18n="btnMulti">1:1 멀티 대전</strong>
-                  <small data-i18n="btnMultiSub">10종 무기 총출동</small>
+                  <span class="sub-ico">🌐</span>
+                  <span class="sub-copy">
+                    <strong data-i18n="btnMulti">1:1 멀티 대전</strong>
+                    <small data-i18n="btnMultiSub">10종 무기 총출동</small>
+                  </span>
                 </button>
 
                 <button id="btn-deploy-survival" class="btn-deploy-secondary">
-                  <span>🔥</span>
-                  <strong data-i18n="btnSurvival">무한 방어</strong>
-                  <small id="survival-best-chip">최고 0W</small>
+                  <span class="sub-ico">🔥</span>
+                  <span class="sub-copy">
+                    <strong data-i18n="btnSurvival">무한 방어</strong>
+                    <small id="survival-best-chip">최고 0W</small>
+                  </span>
                 </button>
               </div>
             </div>
