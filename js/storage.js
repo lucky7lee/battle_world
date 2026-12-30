@@ -1,15 +1,16 @@
 /**
- * Battle World: 100-Level World War Frontline — Progression, 10 War Machine Unlocks & Balance Curve
+ * Battle World: 100-Level World War Frontline — Progression, Balance Curve & Anti-Abandon Session Guard
  *
- * Master-Crafted 1–100 Difficulty Curve:
- *  - Lv  1–15 (Recruit Front):   Welcoming & exciting — Hero Tank feels dominant; learn touch driving & 10s MLRS!
- *  - Lv 16–40 (Tactical War):    Flame Tanks, Drones, Mobile Howitzers & Heavy Tanks join; AI requires active leadership.
- *  - Lv 41–70 (Veteran Siege):   Railgun Destroyers & Twin-Rotor Gunships debut; sharp positioning & MLRS timing needed.
- *  - Lv 71–90 (Elite Gauntlet):  Combined-arms empire pushes hard; smart Boost dodging, Base repairs & Surge timing vital.
- *  - Lv 91–100 (Master Legend):  Relentless 10-class Imperial Army & Supreme Ace Tank — only true masters conquer Lv 100!
+ * Key Guarantees:
+ *  - Calibrated spawn & Surge pacing across all 100 levels (no spammy instant reinforcement!)
+ *  - Persistent active-session tracking in localStorage (`ACTIVE_SESSION_KEY`) so ANY abnormal exit
+ *    (browser close, refresh, force-kill, back-button kill, network drop) records exactly 1 Loss
+ *    idempotently and alerts the user clearly on return.
  */
 window.BattleStorage = (() => {
   const PROFILE_KEY = 'battle_world_100lv_v3';
+  const ACTIVE_SESSION_KEY = 'battle_world_active_session_v1';
+  const PENALTY_NOTICE_KEY = 'battle_world_penalty_notice_v1';
   const MAX_LEVEL = 100;
 
   // 5 World War Campaigns x 20 Levels each = 100 Levels!
@@ -41,35 +42,25 @@ window.BattleStorage = (() => {
     }
   ];
 
-  // 10 Distinct Enemy Division Palettes (new elite division color every 10 levels!)
+  // 10 Distinct Enemy Division Palettes (every 10 levels!)
   const ENEMY_PALETTES = [
-    { hullMain: '#b91c1c', hullLight: '#f87171', hullDark: '#450a0a', turret: '#dc2626', turretTop: '#fca5a5', accent: '#fbbf24' }, // Lv 1-10
-    { hullMain: '#c2410c', hullLight: '#fb923c', hullDark: '#431407', turret: '#ea580c', turretTop: '#fdba74', accent: '#fde047' }, // Lv 11-20
-    { hullMain: '#a16207', hullLight: '#facc15', hullDark: '#422006', turret: '#ca8a04', turretTop: '#fef08a', accent: '#f97316' }, // Lv 21-30
-    { hullMain: '#9f1239', hullLight: '#fb7185', hullDark: '#4c0519', turret: '#e11d48', turretTop: '#fda4af', accent: '#fde047' }, // Lv 31-40
-    { hullMain: '#6b21a8', hullLight: '#c084fc', hullDark: '#3b0764', turret: '#7e22ce', turretTop: '#d8b4fe', accent: '#fbbf24' }, // Lv 41-50
-    { hullMain: '#475569', hullLight: '#94a3b8', hullDark: '#0f172a', turret: '#64748b', turretTop: '#cbd5e1', accent: '#ef4444' }, // Lv 51-60
-    { hullMain: '#0f766e', hullLight: '#2dd4bf', hullDark: '#042f2e', turret: '#0d9488', turretTop: '#5eead4', accent: '#f43f5e' }, // Lv 61-70
-    { hullMain: '#4d7c0f', hullLight: '#a3e635', hullDark: '#1a2e05', turret: '#65a30d', turretTop: '#bef264', accent: '#ef4444' }, // Lv 71-80
-    { hullMain: '#7f1d1d', hullLight: '#fb923c', hullDark: '#1f0404', turret: '#991b1b', turretTop: '#fde047', accent: '#ffffff' }, // Lv 81-90
-    { hullMain: '#18181b', hullLight: '#f43f5e', hullDark: '#030712', turret: '#9f1239', turretTop: '#fde047', accent: '#ffffff' }  // Lv 91-100
+    { hullMain: '#b91c1c', hullLight: '#f87171', hullDark: '#450a0a', turret: '#dc2626', turretTop: '#fca5a5', accent: '#fbbf24' },
+    { hullMain: '#c2410c', hullLight: '#fb923c', hullDark: '#431407', turret: '#ea580c', turretTop: '#fdba74', accent: '#fde047' },
+    { hullMain: '#a16207', hullLight: '#facc15', hullDark: '#422006', turret: '#ca8a04', turretTop: '#fef08a', accent: '#f97316' },
+    { hullMain: '#9f1239', hullLight: '#fb7185', hullDark: '#4c0519', turret: '#e11d48', turretTop: '#fda4af', accent: '#fde047' },
+    { hullMain: '#6b21a8', hullLight: '#c084fc', hullDark: '#3b0764', turret: '#7e22ce', turretTop: '#d8b4fe', accent: '#fbbf24' },
+    { hullMain: '#475569', hullLight: '#94a3b8', hullDark: '#0f172a', turret: '#64748b', turretTop: '#cbd5e1', accent: '#ef4444' },
+    { hullMain: '#0f766e', hullLight: '#2dd4bf', hullDark: '#042f2e', turret: '#0d9488', turretTop: '#5eead4', accent: '#f43f5e' },
+    { hullMain: '#4d7c0f', hullLight: '#a3e635', hullDark: '#1a2e05', turret: '#65a30d', turretTop: '#bef264', accent: '#ef4444' },
+    { hullMain: '#7f1d1d', hullLight: '#fb923c', hullDark: '#1f0404', turret: '#991b1b', turretTop: '#fde047', accent: '#ffffff' },
+    { hullMain: '#18181b', hullLight: '#f43f5e', hullDark: '#030712', turret: '#9f1239', turretTop: '#fde047', accent: '#ffffff' }
   ];
 
-  /**
-   * 10 Distinct War Machine Unlock Milestones (progressively richer arsenal from Lv 1 to Lv 100!):
-   *  Lv  1: light (미니정찰차), apc (8륜장갑차), heli (공격헬기)
-   *  Lv  4: tank (주력전차)
-   *  Lv 10: flamer (화염전차)
-   *  Lv 16: drone (전투드론)
-   *  Lv 24: arty (자주포차량)
-   *  Lv 35: heavy (중화력쌍포전차)
-   *  Lv 50: railgun (레일건구축전차)
-   *  Lv 68: gunship (대형폭격헬기)
-   */
+  const ALL_10_WEAPONS = ['light', 'apc', 'heli', 'tank', 'flamer', 'drone', 'arty', 'heavy', 'railgun', 'gunship'];
+
   function getLevelConfig(levelNum) {
     const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(levelNum) || 1)));
-    const p = (lv - 1) / (MAX_LEVEL - 1); // 0.0 -> 1.0
-    // Smooth accelerating difficulty curve: friendly early game (p^1.28), steep master challenge at Lv 75–100!
+    const p = (lv - 1) / (MAX_LEVEL - 1);
     const easyCurve = Math.pow(p, 0.85);
     const hardCurve = Math.pow(p, 1.32);
 
@@ -78,7 +69,6 @@ window.BattleStorage = (() => {
     const palIdx = Math.min(ENEMY_PALETTES.length - 1, Math.floor((lv - 1) / 10));
     const enemyPalette = ENEMY_PALETTES[palIdx];
 
-    // Progressive 10-Class Combined-Arms Roster (Enemy debuts new tech slightly ahead of Allies!)
     const enemyRoster = ['light', 'apc', 'heli'];
     const allyRoster  = ['light', 'apc', 'heli'];
 
@@ -97,37 +87,31 @@ window.BattleStorage = (() => {
     if (lv >= 68) enemyRoster.push('gunship');
     if (lv >= 74) allyRoster.push('gunship');
 
-    // Army Scale: Lv 1 starts lively (6 vs 6), escalating to epic Lv 100 master sieges (12 vs 19)!
-    const allyMaxUnits  = Math.min(12, 6 + Math.floor(lv / 16));
-    const enemyMaxUnits = Math.min(18, 6 + Math.floor(Math.pow(p, 1.05) * 12.2));
-    const allySpawnInterval  = Math.max(2.65, 3.85 - easyCurve * 1.15);
-    const enemySpawnInterval = Math.max(1.50, 3.70 - hardCurve * 2.15);
+    // Balanced AI reinforcement tempo: dramatic & lively without overwhelming spam!
+    const allyMaxUnits  = Math.min(11, 6 + Math.floor(lv / 18));
+    const enemyMaxUnits = Math.min(17, 6 + Math.floor(Math.pow(p, 1.05) * 11.2));
+    const allySpawnInterval  = Math.max(3.15, 4.65 - easyCurve * 1.45);
+    const enemySpawnInterval = Math.max(2.05, 4.35 - hardCurve * 2.25);
 
-    // Base Power Progression (1.0x at Lv 1 -> 2.15x at Lv 100)
     const baseScale = 1.0 + easyCurve * 1.15;
 
-    // Early game (Lv 1–15): Enemy AI is gentler (~0.84x) so beginners feel great and win with Hero Tank.
-    // Mid game (Lv 25–65): Enemy AI steadily overtakes Allied AI (~1.15x -> ~1.35x); Hero play is essential.
-    // Late/Master game (Lv 75–100): Enemy AI reaches ~1.50x–1.65x Allied AI + elite Ace + fast MLRS -> True Master test!
-    const allyAiHpMult      = baseScale * (0.92 - hardCurve * 0.08);   // 0.92 -> 1.81
-    const allyAiDmgMult     = baseScale * (0.88 - hardCurve * 0.08);   // 0.88 -> 1.72
-    const enemyHpMult       = baseScale * (0.85 + hardCurve * 0.45);   // 0.85 -> 2.80
-    const enemyDmgMult      = baseScale * (0.80 + hardCurve * 0.42);   // 0.80 -> 2.62
-    const enemySpeedMult    = 0.88 + hardCurve * 0.34;                 // 0.88 -> 1.22
-    const enemyFireRateMult = 0.82 + hardCurve * 0.56;                 // 0.82 -> 1.38
-    const enemyAiSkill      = 0.42 + hardCurve * 1.05;                 // 0.42 -> 1.47 (aim, dodge, Ace aggression)
+    const allyAiHpMult      = baseScale * (0.91 - hardCurve * 0.08);
+    const allyAiDmgMult     = baseScale * (0.87 - hardCurve * 0.08);
+    const enemyHpMult       = baseScale * (0.86 + hardCurve * 0.44);
+    const enemyDmgMult      = baseScale * (0.82 + hardCurve * 0.40);
+    const enemySpeedMult    = 0.89 + hardCurve * 0.32;
+    const enemyFireRateMult = 0.83 + hardCurve * 0.54;
+    const enemyAiSkill      = 0.44 + hardCurve * 1.03;
 
-    // Hero Tank & 10s MLRS scale cleanly with baseScale (slightly slower than Enemy late-game so Lv 80–100 requires mastery!)
-    const heroHpScale  = baseScale * (1.12 - hardCurve * 0.06);        // 1.12 -> 2.28
-    const heroDmgScale = baseScale * (1.10 - hardCurve * 0.04);        // 1.10 -> 2.28
-    const mlrsDmgScale = baseScale * (1.12 + easyCurve * 0.14);        // 2cm MLRS always feels devastating!
+    const heroHpScale  = baseScale * (1.12 - hardCurve * 0.06);
+    const heroDmgScale = baseScale * (1.10 - hardCurve * 0.04);
+    const mlrsDmgScale = baseScale * (1.12 + easyCurve * 0.14);
 
-    // Dual Bases (HQ) & Rival Enemy Ace Tank
-    const allyHqHp   = Math.round(190 + easyCurve * 185);              // Lv 1: 190 -> Lv 100: 375
-    const enemyHqHp  = Math.round(165 + hardCurve * 445);              // Lv 1: 165 -> Lv 100: 610
-    const enemyAceHp = Math.round(20  + hardCurve * 76);               // Lv 1: 20  -> Lv 100: 96
-    const enemyMlrsInterval = Math.max(10.5, 25.0 - hardCurve * 14.5); // Lv 1: 25s -> Lv 100: 10.5s
-    const enemyMlrsTelegraph = Math.max(0.92, 1.48 - hardCurve * 0.52);
+    const allyHqHp   = Math.round(190 + easyCurve * 185);
+    const enemyHqHp  = Math.round(170 + hardCurve * 435);
+    const enemyAceHp = Math.round(21  + hardCurve * 75);
+    const enemyMlrsInterval = Math.max(11.0, 25.0 - hardCurve * 14.0);
+    const enemyMlrsTelegraph = Math.max(0.95, 1.48 - hardCurve * 0.50);
 
     const isBossLevel = (lv % 10 === 0);
 
@@ -147,7 +131,7 @@ window.BattleStorage = (() => {
       allyMaxUnits,
       enemyMaxUnits: isBossLevel ? enemyMaxUnits + 2 : enemyMaxUnits,
       allySpawnInterval,
-      enemySpawnInterval: isBossLevel ? enemySpawnInterval * 0.88 : enemySpawnInterval,
+      enemySpawnInterval: isBossLevel ? enemySpawnInterval * 0.90 : enemySpawnInterval,
       allyAiHpMult,
       allyAiDmgMult,
       enemyAiSkill,
@@ -161,11 +145,49 @@ window.BattleStorage = (() => {
       allyHqHp,
       enemyHqHp: isBossLevel ? Math.round(enemyHqHp * 1.16) : enemyHqHp,
       enemyAceHp: isBossLevel ? Math.round(enemyAceHp * 1.24) : enemyAceHp,
-      enemyAceTwinShot: lv >= 60 || isBossLevel && lv >= 40,
+      enemyAceTwinShot: lv >= 60 || (isBossLevel && lv >= 40),
       enemyAceSplash: lv >= 35,
       enemyMlrsInterval,
       enemyMlrsTelegraph,
       isBossLevel
+    };
+  }
+
+  // Symmetric ALL-10-WEAPONS Grand Arena Config for 1:1 Online Multiplayer!
+  function getMultiArenaConfig() {
+    return {
+      level: 50,
+      campaignId: 1,
+      biome: 'multi_arena',
+      groundTop: '#3e4d41',
+      groundMid: '#4f5e4d',
+      groundBot: '#3e4d41',
+      swatch: '#facc15',
+      hasRiver: false,
+      obstacleSet: ['bunker', 'sandbag_wall', 'hedgehog', 'stone_ruin'],
+      enemyPalette: ENEMY_PALETTES[0],
+      enemyRoster: ALL_10_WEAPONS.slice(),
+      allyRoster: ALL_10_WEAPONS.slice(),
+      allyMaxUnits: 11,
+      enemyMaxUnits: 11,
+      allySpawnInterval: 3.6,
+      enemySpawnInterval: 3.6,
+      allyAiHpMult: 1.25,
+      allyAiDmgMult: 1.15,
+      enemyAiSkill: 0.95,
+      enemyHpMult: 1.25,
+      enemyDmgMult: 1.15,
+      enemySpeedMult: 1.0,
+      enemyFireRateMult: 1.0,
+      heroHpScale: 1.45,
+      heroDmgScale: 1.38,
+      mlrsDmgScale: 1.38,
+      allyHqHp: 320,
+      enemyHqHp: 320,
+      enemyAceHp: 0,
+      enemyMlrsInterval: 999,
+      enemyMlrsTelegraph: 1.1,
+      isBossLevel: false
     };
   }
 
@@ -176,7 +198,9 @@ window.BattleStorage = (() => {
     stars: {},
     bestSurvivalWave: 0,
     wins: 0,
-    losses: 0
+    losses: 0,
+    multiWins: 0,
+    multiLosses: 0
   });
 
   function loadProfile() {
@@ -200,7 +224,9 @@ window.BattleStorage = (() => {
         stars,
         bestSurvivalWave: Math.max(0, Number(d.bestSurvivalWave) || 0),
         wins: Math.max(0, Number(d.wins) || 0),
-        losses: Math.max(0, Number(d.losses) || 0)
+        losses: Math.max(0, Number(d.losses) || 0),
+        multiWins: Math.max(0, Number(d.multiWins) || 0),
+        multiLosses: Math.max(0, Number(d.multiLosses) || 0)
       };
     } catch {
       return DEFAULT_PROFILE();
@@ -227,14 +253,77 @@ window.BattleStorage = (() => {
     return saveProfile(p);
   }
 
-  function recordLoss(p) {
+  function recordLoss(p, isMulti = false) {
     p.losses += 1;
+    if (isMulti) p.multiLosses = (p.multiLosses || 0) + 1;
+    return saveProfile(p);
+  }
+
+  function recordMultiWin(p) {
+    p.wins += 1;
+    p.multiWins = (p.multiWins || 0) + 1;
     return saveProfile(p);
   }
 
   function recordSurvivalWave(p, wave) {
     if (wave > p.bestSurvivalWave) p.bestSurvivalWave = wave;
     return saveProfile(p);
+  }
+
+  // ==================== PERSISTENT ANTI-ABANDON SESSION GUARD ====================
+  function setActiveSession(mode, extra = {}) {
+    try {
+      const payload = {
+        mode: String(mode || 'SINGLE'), // 'SINGLE' | 'SURVIVAL' | 'MULTI'
+        level: extra.level || 1,
+        oppNick: extra.oppNick || '',
+        startedAt: Date.now(),
+        penalized: false
+      };
+      localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(payload));
+    } catch {}
+  }
+
+  function getActiveSession() {
+    try {
+      const raw = localStorage.getItem(ACTIVE_SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  function clearActiveSession() {
+    try { localStorage.removeItem(ACTIVE_SESSION_KEY); } catch {}
+  }
+
+  /**
+   * Idempotently applies 1 Loss if an active match is abandoned/closed abnormally.
+   * Safe to call from beforeunload, pagehide, visibility timeout, OR next cold-start recovery.
+   */
+  function applyAbandonPenaltyIfActive(profile, reasonCode = 'abnormal') {
+    const sess = getActiveSession();
+    if (!sess || sess.penalized) return null;
+    const isMulti = sess.mode === 'MULTI';
+    sess.penalized = true;
+    clearActiveSession();
+    recordLoss(profile, isMulti);
+    const notice = {
+      mode: sess.mode,
+      level: sess.level || 1,
+      oppNick: sess.oppNick || '',
+      reason: reasonCode,
+      ts: Date.now()
+    };
+    try { localStorage.setItem(PENALTY_NOTICE_KEY, JSON.stringify(notice)); } catch {}
+    return notice;
+  }
+
+  function consumePenaltyNotice() {
+    try {
+      const raw = localStorage.getItem(PENALTY_NOTICE_KEY);
+      if (!raw) return null;
+      localStorage.removeItem(PENALTY_NOTICE_KEY);
+      return JSON.parse(raw);
+    } catch { return null; }
   }
 
   let svgSeq = 1;
@@ -287,13 +376,21 @@ window.BattleStorage = (() => {
     MAX_LEVEL,
     CAMPAIGNS,
     ENEMY_PALETTES,
+    ALL_10_WEAPONS,
     getLevelConfig,
+    getMultiArenaConfig,
     loadProfile,
     saveProfile,
     getTotalStars,
     recordLevelWin,
     recordLoss,
+    recordMultiWin,
     recordSurvivalWave,
+    setActiveSession,
+    getActiveSession,
+    clearActiveSession,
+    applyAbandonPenaltyIfActive,
+    consumePenaltyNotice,
     getRankBadgeSvg
   };
 })();

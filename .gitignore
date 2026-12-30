@@ -1,4 +1,10 @@
-.DS_Store
-Thumbs.db
-node_modules/
+# Android build artifacts, private signing keystore & local caches
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/release-key.jks
+android/app/src/main/assets/
+dist_output/
 *.log
+.DS_Store

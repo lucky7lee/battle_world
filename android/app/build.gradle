@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+}
+
+def verCode = project.hasProperty('versionCode') ? project.property('versionCode').toInteger() : 1
+def verName = project.hasProperty('versionName') ? project.property('versionName').toString() : "1.0.${verCode}"
+
+android {
+    namespace 'io.github.lucky7lee.battleworld'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "io.github.lucky7lee.battleworld"
+        minSdk 24
+        targetSdk 36
+        versionCode verCode
+        versionName verName
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            storeFile file("release-key.jks")
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "battleworld2026"
+            keyAlias System.getenv("KEY_ALIAS") ?: "battleworld"
+            keyPassword System.getenv("KEY_PASSWORD") ?: "battleworld2026"
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Permanent Google Play In-App Updates API (Immediate Auto-Update before playing!)
+    implementation 'com.google.android.play:app-update:2.1.0'
+}
