@@ -10,7 +10,7 @@ window.BattleEngine = (() => {
   const W = 540;
   const H = 840;
 
-  const MLRS_CHARGE_SEC = 15.0;
+  const MLRS_CHARGE_SEC = 20.0;
   const MLRS_BLAST_RADIUS = 96; // ~2.0cm physical radius
   const SURGE_COOLDOWN_SEC = 18.0;
 
@@ -59,7 +59,7 @@ window.BattleEngine = (() => {
       this.elapsed = 0;
       this.wave = 1;
       this.waveTimer = 16;
-      this.mlrsCharge = 6.0;
+      this.mlrsCharge = 8.0;
       this.mlrsReadyNotified = false;
       this.mlrsArmed = false;
       this.mlrsStrikesUsed = 0;
@@ -76,7 +76,7 @@ window.BattleEngine = (() => {
       this.guestHero = null;
       this.guestRespawnTimer = 0;
       this.guestInput = { kx: 0, ky: 0, moveTarget: null, fireAt: null, autoFire: true };
-      this.guestMlrsCharge = 6.0;
+      this.guestMlrsCharge = 8.0;
       this.guestMlrsStrikesUsed = 0;
       this.guestSurge = 0;
       this.guestSurgeCd = 0;
@@ -88,6 +88,9 @@ window.BattleEngine = (() => {
       // Battlefield Entities
       this.allyHq = null;
       this.enemyHq = null;
+      this.baseTurrets = [];
+      this.mines = [];
+      this.mineRespawnTimer = 26.0;
       this.allyMlrs = { x: W - 52, y: H - 48, recoil: 0, angle: -0.35 };
       this.enemyMlrs = { x: 52, y: 48, recoil: 0, angle: Math.PI - 0.35 };
       this.obstacles = [];
@@ -297,7 +300,7 @@ window.BattleEngine = (() => {
       this.elapsed = 0;
       this.wave = 1;
       this.waveTimer = 16;
-      this.mlrsCharge = 6.0;
+      this.mlrsCharge = 8.0;
       this.mlrsReadyNotified = false;
       this.mlrsArmed = false;
       this.mlrsStrikesUsed = 0;
@@ -311,7 +314,7 @@ window.BattleEngine = (() => {
       this.moveTarget = null;
 
       this.guestInput = { kx: 0, ky: 0, moveTarget: null, fireAt: null, autoFire: true };
-      this.guestMlrsCharge = 6.0;
+      this.guestMlrsCharge = 8.0;
       this.guestMlrsStrikesUsed = 0;
       this.guestSurge = 0;
       this.guestSurgeCd = 0;
@@ -338,6 +341,18 @@ window.BattleEngine = (() => {
         maxHp: this.mode === 'survival' ? 99999 : cfg.enemyHqHp,
         turretAngle: Math.PI, reload: 0, recoil: 0
       };
+
+      // 2 Fixed Destructible Defense Turrets flanking BOTH Allied & Enemy Bases!
+      const allyTHp = cfg.allyTurretHp || 34;
+      const enemyTHp = cfg.enemyTurretHp || 34;
+      const tDmg = cfg.baseTurretDmg || 2.6;
+      this.baseTurrets = [
+        { id: 'ally_t_l',  team: 'ally',  x: 152, y: H - 56, r: 19, hp: allyTHp,  maxHp: allyTHp,  damage: tDmg, turretAngle: 0,       reload: 0.4, recoil: 0, alive: true },
+        { id: 'ally_t_r',  team: 'ally',  x: 388, y: H - 56, r: 19, hp: allyTHp,  maxHp: allyTHp,  damage: tDmg, turretAngle: 0,       reload: 0.8, recoil: 0, alive: true },
+        { id: 'enemy_t_l', team: 'enemy', x: 152, y: 56,     r: 19, hp: enemyTHp, maxHp: enemyTHp, damage: tDmg, turretAngle: Math.PI, reload: 0.5, recoil: 0, alive: true },
+        { id: 'enemy_t_r', team: 'enemy', x: 388, y: 56,     r: 19, hp: enemyTHp, maxHp: enemyTHp, damage: tDmg, turretAngle: Math.PI, reload: 0.9, recoil: 0, alive: true }
+      ];
+
       this.allyMlrs = { x: W - 52, y: H - 48, recoil: 0, angle: -0.35 };
       this.enemyMlrs = { x: 52, y: 48, recoil: 0, angle: Math.PI - 0.35 };
 
@@ -351,6 +366,14 @@ window.BattleEngine = (() => {
       }
 
       this.obstacles = this._buildObstacles(cfg);
+
+      // Randomly bury 1-2 hidden Landmines on the battlefield (instant-kill ground vehicles; air immune!)
+      this.mines = [];
+      this.mineRespawnTimer = 26.0;
+      const initialMines = Math.random() < 0.5 ? 1 : 2;
+      for (let m = 0; m < initialMines; m++) {
+        this._spawnRandomMine(false);
+      }
 
       // Spawn Host Hero Tank just outside Base Repair zone (so Base +HP healing requires intentional pullback!)
       this.hero = this._createHeroTank('ally', this.heroStyle, W / 2, H - 156, 0);
@@ -797,8 +820,10 @@ window.BattleEngine = (() => {
 
       this._updateArmySpawners(dt);
       this._updateAiUnits(dt);
+      this._updateMines(dt);
       this._updateHqTurret(this.allyHq, 'ally', dt);
       this._updateHqTurret(this.enemyHq, 'enemy', dt);
+      this._updateBaseTurrets(dt);
       this._updateMlrsStrikes(dt);
       this._updateProjectiles(dt);
       this._updateEffects(dt);
@@ -1242,6 +1267,139 @@ window.BattleEngine = (() => {
       }
     }
 
+    // ==================== FLANKING BASE DEFENSE TURRETS (2 PER BASE) ====================
+    _updateBaseTurrets(dt) {
+      for (let i = 0; i < this.baseTurrets.length; i++) {
+        const t = this.baseTurrets[i];
+        if (!t.alive) continue;
+        if (t.reload > 0) t.reload = Math.max(0, t.reload - dt);
+        if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 4.5);
+
+        const tgt = this._findNearestEnemyFor(t.x, t.y, t.team, 265);
+        if (!tgt) continue;
+        t.turretAngle = lerpAngle(t.turretAngle, angleUp(tgt.x - t.x, tgt.y - t.y), Math.min(1, dt * 9));
+        if (t.reload <= 0) {
+          t.reload = 1.45;
+          t.recoil = 0.95;
+          const dx = tgt.x - t.x, dy = tgt.y - t.y, d = Math.hypot(dx, dy) || 1;
+          this.projectiles.push({
+            team: t.team, kind: 'shell',
+            x: t.x + (dx / d) * 24, y: t.y + (dy / d) * 24,
+            vx: (dx / d) * 530, vy: (dy / d) * 530,
+            damage: t.damage, splashRadius: 0, isSplash: false, life: 1.2
+          });
+          BattleAudio.fireWeapon('tank', false);
+        }
+      }
+    }
+
+    _damageBaseTurret(t, dmg, byAlly) {
+      if (!t || !t.alive) return;
+      t.hp -= dmg;
+      if (t.hp > 0) {
+        BattleAudio.hitArmor(byAlly);
+        return;
+      }
+      t.hp = 0;
+      t.alive = false;
+      BattleAudio.destroyVehicle(byAlly, false);
+      this.screenShake = Math.max(this.screenShake, 6.5);
+      this._spawnExplosion(t.x, t.y, 40, t.team === 'enemy' ? '#f97316' : '#38bdf8');
+      this.craters.push({ x: t.x, y: t.y, r: 16, alpha: 0.45 });
+      if (this.craters.length > 30) this.craters.shift();
+
+      const surgeMult = this.levelCfg.surgeGainMult || 1.0;
+      if (t.team === 'enemy') {
+        this.kills += 1;
+        this.surge = Math.min(100, this.surge + 6.5 * surgeMult);
+        this.floatingTexts.push({ x: t.x, y: t.y - 12, text: BattleI18N.t('turretDownText'), color: '#fde047', life: 1.15 });
+      } else if (this.mode === 'multi_host') {
+        this.guestKills += 1;
+        this.guestSurge = Math.min(100, this.guestSurge + 6.5 * surgeMult);
+      }
+    }
+
+    // ==================== RANDOM BATTLEFIELD LANDMINES (1-2 BURIED, GROUND INSTANT-KILL, AIR IMMUNE) ====================
+    _spawnRandomMine(checkUnits = true) {
+      if (this.mines.length >= 2) return false;
+      for (let attempt = 0; attempt < 36; attempt++) {
+        const mx = 74 + Math.random() * (W - 148);
+        const my = 225 + Math.random() * (H - 450);
+
+        // Never place inside Rhine river water
+        if (this.river && my > this.river.y - 26 && my < this.river.y + this.river.h + 26) continue;
+        // Avoid obstacles
+        if (this.obstacles.some((o) => Math.abs(mx - o.x) < o.w * 0.5 + 34 && Math.abs(my - o.y) < o.h * 0.5 + 34)) continue;
+        // Avoid overlapping another mine
+        if (this.mines.some((m) => dist(mx, my, m.x, m.y) < 110)) continue;
+
+        if (checkUnits) {
+          let tooClose = false;
+          if (this.hero && this.hero.alive && dist(mx, my, this.hero.x, this.hero.y) < 95) tooClose = true;
+          if (this.guestHero && this.guestHero.alive && dist(mx, my, this.guestHero.x, this.guestHero.y) < 95) tooClose = true;
+          if (this.enemyAce && this.enemyAce.alive && dist(mx, my, this.enemyAce.x, this.enemyAce.y) < 95) tooClose = true;
+          if (!tooClose && this.units.some((u) => u.alive && !u.isAir && dist(mx, my, u.x, u.y) < 80)) tooClose = true;
+          if (tooClose) continue;
+        }
+
+        this.mines.push({ x: mx, y: my, r: 12 });
+        return true;
+      }
+      return false;
+    }
+
+    _updateMines(dt) {
+      if (this.mines.length === 0) {
+        this.mineRespawnTimer -= dt;
+        if (this.mineRespawnTimer <= 0) {
+          this.mineRespawnTimer = 26.0;
+          this._spawnRandomMine(true);
+        }
+        return;
+      }
+
+      // Collect ONLY alive ground vehicles (Air units: heli, drone, gunship are 100% immune!)
+      const groundTargets = [];
+      if (this.hero && this.hero.alive) groundTargets.push(this.hero);
+      if (this.guestHero && this.guestHero.alive) groundTargets.push(this.guestHero);
+      if (this.enemyAce && this.enemyAce.alive) groundTargets.push(this.enemyAce);
+      for (let i = 0; i < this.units.length; i++) {
+        const u = this.units[i];
+        if (u.alive && !u.isAir) groundTargets.push(u);
+      }
+
+      for (let mi = this.mines.length - 1; mi >= 0; mi--) {
+        const m = this.mines[mi];
+        let triggered = null;
+        for (let gi = 0; gi < groundTargets.length; gi++) {
+          const g = groundTargets[gi];
+          if (!g.alive) continue;
+          if (dist(m.x, m.y, g.x, g.y) <= m.r + g.r * 0.65) {
+            triggered = g;
+            break;
+          }
+        }
+        if (triggered) {
+          this.mines.splice(mi, 1);
+          BattleAudio.mlrsImpact(triggered.team === 'enemy');
+          this.screenShake = Math.max(this.screenShake, 9.5);
+          this._spawnExplosion(m.x, m.y, 46, '#ef4444');
+          this.craters.push({ x: m.x, y: m.y, r: 20, alpha: 0.56 });
+          if (this.craters.length > 30) this.craters.shift();
+          this.floatingTexts.push({ x: m.x, y: m.y - 14, text: BattleI18N.t('mineBlastText'), color: '#fb923c', life: 1.25 });
+
+          // Unconditional instant destruction for stepping ground vehicle (and any ground vehicle right on the mine core)!
+          this._damageUnit(triggered, 99999, triggered.team === 'enemy');
+          for (let gi = 0; gi < groundTargets.length; gi++) {
+            const g = groundTargets[gi];
+            if (g.alive && dist(m.x, m.y, g.x, g.y) <= 28) {
+              this._damageUnit(g, 99999, g.team === 'enemy');
+            }
+          }
+        }
+      }
+    }
+
     _updateMlrsStrikes(dt) {
       for (let i = this.mlrsStrikes.length - 1; i >= 0; i--) {
         const s = this.mlrsStrikes[i];
@@ -1343,6 +1501,23 @@ window.BattleEngine = (() => {
           continue;
         }
 
+        // Opposing Fixed Base Defense Turrets (destructible!)
+        let hitTurret = false;
+        for (let ti = 0; ti < this.baseTurrets.length; ti++) {
+          const t = this.baseTurrets[ti];
+          if (!t.alive || t.team === p.team) continue;
+          if (dist(p.x, p.y, t.x, t.y) <= t.r + 4) {
+            if (p.splashRadius > 0) this._detonateSplash(p.x, p.y, p.splashRadius, p.damage, p.team, false);
+            else {
+              this._damageBaseTurret(t, p.isHeroShot ? p.damage * 1.2 : p.damage, p.team === 'ally');
+              this._spawnBurst(p.x, p.y, p.team === 'ally' ? '#fde047' : '#f87171', 7);
+            }
+            hitTurret = true;
+            break;
+          }
+        }
+        if (hitTurret) { this.projectiles.splice(i, 1); continue; }
+
         // Host Hero Tank
         if (p.team === 'enemy' && this.hero && this.hero.alive) {
           if (dist(p.x, p.y, this.hero.x, this.hero.y) <= this.hero.r + 3) {
@@ -1399,6 +1574,14 @@ window.BattleEngine = (() => {
         const u = this.units[i];
         if (!u.alive || u.team === team) continue;
         if (dist(x, y, u.x, u.y) <= radius + u.r) this._damageUnit(u, damage, team === 'ally');
+      }
+
+      for (let i = 0; i < this.baseTurrets.length; i++) {
+        const t = this.baseTurrets[i];
+        if (!t.alive || t.team === team) continue;
+        if (dist(x, y, t.x, t.y) <= radius + t.r) {
+          this._damageBaseTurret(t, isMlrs ? damage * 0.58 : damage, team === 'ally');
+        }
       }
 
       const rival = this.mode === 'multi_host' ? this.guestHero : this.enemyAce;
@@ -1504,6 +1687,12 @@ window.BattleEngine = (() => {
         if (!u.alive || u.team === myTeam) continue;
         const d = dist(x, y, u.x, u.y);
         if (d < bestD) { bestD = d; best = u; }
+      }
+      for (let i = 0; i < this.baseTurrets.length; i++) {
+        const t = this.baseTurrets[i];
+        if (!t.alive || t.team === myTeam) continue;
+        const d = dist(x, y, t.x, t.y);
+        if (d < bestD) { bestD = d; best = t; }
       }
       if (!best) {
         const oppHq = myTeam === 'ally' ? this.enemyHq : this.allyHq;
@@ -1670,6 +1859,8 @@ window.BattleEngine = (() => {
         u: this.units.slice(0, 32).map((u) => [u.team === 'ally' ? 0 : 1, u.unitType, Math.round(u.x), Math.round(u.y), +u.heading.toFixed(2), +u.turretAngle.toFixed(2), Math.round(u.hp), Math.round(u.maxHp)]),
         p: this.projectiles.slice(0, 48).map((p) => [p.team === 'ally' ? 0 : 1, p.kind, Math.round(p.x), Math.round(p.y), Math.round(p.vx), Math.round(p.vy), +(p.altitude || 0).toFixed(2), p.isSplash ? 1 : 0]),
         o: this.obstacles.map((o) => [Math.round(o.x), Math.round(o.y), o.w, o.h, o.type, Math.round(o.hp), o.maxHp]),
+        t: this.baseTurrets.map((t) => [t.team === 'ally' ? 0 : 1, Math.round(t.x), Math.round(t.y), +t.turretAngle.toFixed(2), Math.round(t.hp), t.maxHp, t.alive ? 1 : 0]),
+        m: this.mines.map((m) => [Math.round(m.x), Math.round(m.y)]),
         s: this.mlrsStrikes.map((s) => [s.team === 'ally' ? 0 : 1, Math.round(s.tx), Math.round(s.ty), s.blastRadius])
       };
     }
@@ -1708,9 +1899,22 @@ window.BattleEngine = (() => {
         BattleVehicles.drawObstacle(ctx, { x: W - x, y: H - y, w, h, type, hp, maxHp });
       });
 
+      if (snap.m) {
+        snap.m.forEach(([mx, my]) => {
+          BattleVehicles.drawLandmine(ctx, W - mx, H - my, now);
+        });
+      }
+
       // Top = Host Base (Enemy for Guest), Bottom = Guest Base (Ally for Guest)
       BattleVehicles.drawHqFortress(ctx, W / 2, 48, false, snap.aHq / snap.aHqM, snap.aHqAng + Math.PI, 0, cfg.enemyPalette, now);
       BattleVehicles.drawHqFortress(ctx, W / 2, H - 48, true, snap.eHq / snap.eHqM, snap.eHqAng + Math.PI, 0, null, now);
+
+      if (snap.t) {
+        snap.t.forEach(([tm, tx, ty, ta, hp, mhp, alive]) => {
+          const isMyTurret = tm === 1;
+          BattleVehicles.drawDefenseTurret(ctx, W - tx, H - ty, isMyTurret, hp / mhp, ta + Math.PI, 0, isMyTurret ? null : cfg.enemyPalette, alive === 1, now);
+        });
+      }
 
       BattleVehicles.drawVehicle(ctx, 52, 48, { unitType: 'mlrs', team: 'enemy', enemyPalette: cfg.enemyPalette, heading: Math.PI, showHud: false });
       BattleVehicles.drawVehicle(ctx, W - 52, H - 48, {
@@ -1804,6 +2008,8 @@ window.BattleEngine = (() => {
         ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
       });
 
+      this.mines.forEach((m) => BattleVehicles.drawLandmine(ctx, m.x, m.y, now));
+
       this.mlrsStrikes.forEach((s) => {
         const pulse = 0.72 + Math.sin(now * 0.022) * 0.28;
         ctx.save();
@@ -1818,6 +2024,13 @@ window.BattleEngine = (() => {
 
       BattleVehicles.drawHqFortress(ctx, this.enemyHq.x, this.enemyHq.y, false, this.enemyHq.hp / this.enemyHq.maxHp, this.enemyHq.turretAngle, this.enemyHq.recoil, cfg.enemyPalette, now);
       BattleVehicles.drawHqFortress(ctx, this.allyHq.x, this.allyHq.y, true, this.allyHq.hp / this.allyHq.maxHp, this.allyHq.turretAngle, this.allyHq.recoil, null, now);
+
+      this.baseTurrets.forEach((t) => {
+        BattleVehicles.drawDefenseTurret(
+          ctx, t.x, t.y, t.team === 'ally', t.hp / t.maxHp, t.turretAngle, t.recoil,
+          t.team === 'enemy' ? cfg.enemyPalette : null, t.alive, now
+        );
+      });
 
       BattleVehicles.drawVehicle(ctx, this.enemyMlrs.x, this.enemyMlrs.y, {
         unitType: 'mlrs', team: 'enemy', enemyPalette: cfg.enemyPalette,

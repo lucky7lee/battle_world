@@ -1760,6 +1760,159 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
+  // ==================== FIXED BASE DEFENSE TURRET (2 FLANKING EACH HQ, DESTRUCTIBLE) ====================
+  function drawDefenseTurret(ctx, x, y, isAlly, hpRatio, turretWorldAngle, recoil, enemyPalette, alive = true, now = Date.now()) {
+    const pal = getPalette(isAlly, enemyPalette);
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (!alive) {
+      // Charred destroyed turret bunker ruin
+      ctx.fillStyle = 'rgba(14, 16, 18, 0.72)';
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI / 4) * i + Math.PI / 8;
+        const r = 18;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(28, 25, 23, 0.85)';
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+      const sOff = Math.sin(now * 0.004 + x) * 3;
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.28)';
+      ctx.beginPath(); ctx.arc(sOff, -4, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(6, 10, 12, 0.44)';
+    ctx.beginPath(); ctx.arc(0, 3, 21, 0, Math.PI * 2); ctx.fill();
+
+    // Octagonal reinforced concrete & steel gun emplacement
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI / 4) * i + Math.PI / 8;
+      const r = 18.5;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    const padGrad = ctx.createLinearGradient(-18, -18, 18, 18);
+    padGrad.addColorStop(0, '#64748b');
+    padGrad.addColorStop(0.5, '#334155');
+    padGrad.addColorStop(1, '#1e293b');
+    ctx.fillStyle = padGrad;
+    ctx.fill();
+    ctx.strokeStyle = isAlly ? '#38bdf8' : '#ef4444';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    // Inner turret ring well
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(0, 0, 12.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = pal.hullLight;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Rotating unmanned armored cannon head (ZERO humans!)
+    ctx.save();
+    ctx.rotate(turretWorldAngle);
+    const recY = (recoil || 0) * 4.8;
+
+    // Reinforced main cannon barrel + muzzle brake
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-3.6, -27 + recY, 7.2, 20);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-1.8, -28 + recY, 3.6, 20);
+    ctx.fillStyle = pal.accent || '#facc15';
+    ctx.fillRect(-4.6, -29.5 + recY, 9.2, 3.8);
+
+    // Armored turret housing
+    ctx.fillStyle = pal.turret;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    roundedRectPath(ctx, -9.5, -9.5 + recY, 19, 19, 5.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Unmanned sensor visor bar
+    ctx.fillStyle = isAlly ? '#38bdf8' : '#fde047';
+    roundedRectPath(ctx, -5.2, -5.8 + recY, 10.4, 3.4, 1.5);
+    ctx.fill();
+
+    if (recoil > 0.35) {
+      drawMuzzleFlash(ctx, 0, -32, 12 * recoil, '#ffffff', isAlly ? '#38bdf8' : '#f97316');
+    }
+    ctx.restore();
+
+    // Compact crisp turret HP bar
+    const barW = 30;
+    const barY = isAlly ? 22 : -27;
+    const ratio = Math.max(0, Math.min(1, hpRatio));
+    ctx.fillStyle = 'rgba(8, 12, 16, 0.9)';
+    roundedRectPath(ctx, -barW / 2 - 1, barY - 1, barW + 2, 5.5, 2.5);
+    ctx.fill();
+    ctx.fillStyle = isAlly ? (ratio > 0.45 ? '#38bdf8' : '#f59e0b') : '#ef4444';
+    if (ratio > 0) {
+      roundedRectPath(ctx, -barW / 2, barY, Math.max(2, barW * ratio), 3.5, 1.8);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // ==================== BURIED BATTLEFIELD LANDMINE (SUBTLE INDICATOR) ====================
+  function drawLandmine(ctx, x, y, now = Date.now()) {
+    const blink = 0.25 + (Math.sin(now * 0.0075 + x * 0.13) * 0.5 + 0.5) * 0.75;
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle disturbed-earth mound where the mine is buried
+    ctx.fillStyle = 'rgba(34, 26, 18, 0.42)';
+    ctx.beginPath(); ctx.arc(0, 0, 11.5, 0, Math.PI * 2); ctx.fill();
+
+    // Small faint dashed hazard indicator ring (subtle so alert players can spot & dodge!)
+    ctx.strokeStyle = `rgba(248, 113, 113, ${(0.22 + blink * 0.26).toFixed(2)})`;
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([3.5, 3.5]);
+    ctx.beginPath(); ctx.arc(0, 0, 13.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Partially buried dark metallic pressure-plate dome
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // 3 tiny pressure prongs peeking out of the soil
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.3;
+    for (let i = 0; i < 3; i++) {
+      const a = (Math.PI * 2 / 3) * i - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 4.5, Math.sin(a) * 4.5);
+      ctx.lineTo(Math.cos(a) * 8.2, Math.sin(a) * 8.2);
+      ctx.stroke();
+    }
+
+    // Small blinking armed red/amber LED sensor dot
+    ctx.fillStyle = `rgba(239, 68, 68, ${blink.toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+    if (blink > 0.65) {
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.78)';
+      ctx.beginPath(); ctx.arc(0, 0, 1.0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   // ==================== STRATEGIC CAPTURE FLAG (A / B / C) ====================
   function drawCaptureFlag(ctx, flag, now = Date.now()) {
     const { x, y, r, label, owner, progress } = flag; // progress: -1 (enemy) .. 0 (neutral) .. +1 (ally)
@@ -2093,6 +2246,8 @@ window.BattleVehicles = (() => {
     drawVehicle,
     drawHeroOverlay,
     drawHqFortress,
+    drawDefenseTurret,
+    drawLandmine,
     drawCaptureFlag,
     drawRiverAndBridges,
     drawObstacle,

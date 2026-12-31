@@ -100,30 +100,33 @@ window.BattleStorage = (() => {
     const baseScale = 1.0 + easyCurve * 0.80; // 1.00 -> 1.80 cleanly across all 100 levels
     const ramp      = Math.pow(p, 0.90);      // Smooth monotonic pressure from Lv 10 -> Lv 100
 
-    const allyAiHpMult      = baseScale * (0.65 - p * 0.01);
-    const allyAiDmgMult     = baseScale * (0.63 - p * 0.01);
-    const enemyHpMult       = baseScale * (1.00 + ramp * 0.14);
-    const enemyDmgMult      = baseScale * (0.96 + ramp * 0.13);
-    const enemySpeedMult    = 0.92 + ramp * 0.18;
-    const enemyFireRateMult = 0.95 + ramp * 0.18;
+    const allyAiHpMult      = baseScale * (0.66 - p * 0.01);
+    const allyAiDmgMult     = baseScale * (0.64 - p * 0.01);
+    const enemyHpMult       = baseScale * (0.99 + ramp * 0.11);
+    const enemyDmgMult      = baseScale * (0.95 + ramp * 0.10);
+    const enemySpeedMult    = 0.92 + ramp * 0.17;
+    const enemyFireRateMult = 0.95 + ramp * 0.15;
     const enemyAiSkill      = 0.50 + ramp * 0.90;
 
-    const heroHpScale  = baseScale * (1.34 - p * 0.05);
-    const heroDmgScale = baseScale * (1.40 - p * 0.03);
-    const mlrsDmgScale = baseScale * (1.30 + p * 0.20);
+    const heroHpScale  = baseScale * (1.36 - p * 0.04);
+    const heroDmgScale = baseScale * (1.44 - p * 0.02);
+    const mlrsDmgScale = baseScale * (1.42 + p * 0.24);
 
     // Level-normalized Surge & game-swinging mechanics (no late-level Surge spam or MLRS HQ cheese!)
-    const surgeGainMult      = Math.max(0.60, 1.04 - easyCurve * 0.42);
-    const surgeCooldown      = Math.round((16.0 + easyCurve * 6.5) * 10) / 10; // 16.0s -> 22.5s
+    const surgeGainMult      = Math.max(0.62, 1.04 - easyCurve * 0.40);
+    const surgeCooldown      = Math.round((16.0 + easyCurve * 6.0) * 10) / 10; // 16.0s -> 22.0s
     const surgeSquadSize     = lv >= 25 ? 4 : 3;
-    const heroRespawnSec     = Math.round((3.2 + ramp * 2.2) * 10) / 10;       // 3.2s -> 5.4s
-    const enemyAceRespawnSec = Math.round((12.0 - ramp * 3.8) * 10) / 10;      // 12.0s -> 8.2s
-    const mlrsHqDmgRatio     = Math.max(0.16, 0.24 - ramp * 0.08);
+    const heroRespawnSec     = Math.round((3.2 + ramp * 2.1) * 10) / 10;       // 3.2s -> 5.3s
+    const enemyAceRespawnSec = Math.round((12.0 - ramp * 3.6) * 10) / 10;      // 12.0s -> 8.4s
+    const mlrsHqDmgRatio     = Math.max(0.18, 0.26 - ramp * 0.08);
 
-    // Crisp mobile battle pacing (~35-55s early, ~55-85s mid, ~85-130s late!)
-    const allyHqHp   = Math.round(165 * (1.0 + easyCurve * 0.88));
-    const enemyHqHp  = Math.round(165 * (1.0 + Math.pow(p, 0.95) * 0.85));
-    const enemyAceHp = Math.round(22  * baseScale * (0.95 + ramp * 0.38));
+    // Crisp mobile battle pacing accounting for 2 flanking Base Defense Turrets & 20s MLRS!
+    const allyHqHp   = Math.round(155 * (1.0 + easyCurve * 0.72));
+    const enemyHqHp  = Math.round(150 * (1.0 + Math.pow(p, 0.95) * 0.70));
+    const enemyAceHp = Math.round(22  * baseScale * (0.95 + ramp * 0.34));
+    const allyTurretHp  = Math.round(22 * baseScale);
+    const enemyTurretHp = Math.round(22 * baseScale * (0.94 + ramp * 0.22));
+    const baseTurretDmg = +(2.35 * baseScale).toFixed(2);
     const enemyMlrsInterval  = Math.max(13.0, 24.5 - ramp * 11.5);
     const enemyMlrsTelegraph = Math.max(0.95, 1.48 - p * 0.50);
 
@@ -166,6 +169,9 @@ window.BattleStorage = (() => {
       allyHqHp,
       enemyHqHp: isBossLevel ? Math.round(enemyHqHp * 1.05) : enemyHqHp,
       enemyAceHp: isBossLevel ? Math.round(enemyAceHp * 1.18) : enemyAceHp,
+      allyTurretHp,
+      enemyTurretHp: isBossLevel ? Math.round(enemyTurretHp * 1.08) : enemyTurretHp,
+      baseTurretDmg,
       enemyAceTwinShot: lv >= 60 || (isBossLevel && lv >= 40),
       enemyAceSplash: lv >= 35,
       enemyMlrsInterval,
@@ -212,6 +218,9 @@ window.BattleStorage = (() => {
       mlrsHqDmgRatio: 0.18,
       allyHqHp: 320,
       enemyHqHp: 320,
+      allyTurretHp: 46,
+      enemyTurretHp: 46,
+      baseTurretDmg: 3.6,
       enemyAceHp: 0,
       enemyMlrsInterval: 999,
       enemyMlrsTelegraph: 1.1,
