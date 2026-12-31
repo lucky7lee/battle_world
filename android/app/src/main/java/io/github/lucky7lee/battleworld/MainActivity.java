@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private AppUpdateManager appUpdateManager;
     private Object backInvokedCallback;
     private boolean updatePromptHandledThisSession = false;
+    private boolean mandatoryUpdateRequired = false;
     private boolean gameLoaded = false;
     private long lastBackPressTime = 0;
     private String appLang = "en";
@@ -75,6 +76,7 @@ public class MainActivity extends Activity {
             if ("update_body".equals(key)) return "배틀 월드의 최신 버전이 출시되었습니다! Google Play에서 업데이트 후 게임을 실행해 주세요.";
             if ("update_go".equals(key)) return "Google Play 업데이트";
             if ("update_later".equals(key)) return "나중에";
+            if ("update_exit".equals(key)) return "앱 종료";
             if ("btn_ok".equals(key)) return "확인";
             if ("btn_cancel".equals(key)) return "취소";
         } else if ("es".equals(appLang)) {
@@ -83,6 +85,7 @@ public class MainActivity extends Activity {
             if ("update_body".equals(key)) return "¡Hay una versión más reciente de Battle World! Actualiza en Google Play antes de jugar.";
             if ("update_go".equals(key)) return "Actualizar ahora";
             if ("update_later".equals(key)) return "Más tarde";
+            if ("update_exit".equals(key)) return "Salir";
             if ("btn_ok".equals(key)) return "Aceptar";
             if ("btn_cancel".equals(key)) return "Cancelar";
         } else {
@@ -91,6 +94,7 @@ public class MainActivity extends Activity {
             if ("update_body".equals(key)) return "A newer version of Battle World is available! Please update via Google Play before playing.";
             if ("update_go".equals(key)) return "Update on Google Play";
             if ("update_later".equals(key)) return "Later";
+            if ("update_exit".equals(key)) return "Exit App";
             if ("btn_ok".equals(key)) return "OK";
             if ("btn_cancel".equals(key)) return "Cancel";
         }
@@ -179,9 +183,10 @@ public class MainActivity extends Activity {
                         loadGameOnce();
                     });
                 } else {
-                    builder.setNegativeButton(getLocalizedMsg("update_later"), (dialog, which) -> {
+                    // When Google Play explicitly confirmed a newer version, enforce update before playing!
+                    builder.setNegativeButton(getLocalizedMsg("update_exit"), (dialog, which) -> {
                         dialog.dismiss();
-                        loadGameOnce();
+                        finish();
                     });
                 }
                 builder.show();
@@ -206,10 +211,7 @@ public class MainActivity extends Activity {
                         int avail = appUpdateInfo.updateAvailability();
                         if (avail == UpdateAvailability.UPDATE_AVAILABLE
                                 || avail == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
-                            if (updatePromptHandledThisSession && avail == UpdateAvailability.UPDATE_AVAILABLE) {
-                                loadGameOnce();
-                                return;
-                            }
+                            mandatoryUpdateRequired = true;
                             updatePromptHandledThisSession = true;
                             if (appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
                                 try {
@@ -229,6 +231,7 @@ public class MainActivity extends Activity {
                                 return;
                             }
                         }
+                        mandatoryUpdateRequired = false;
                         // No Play Store update pending -> boot game immediately!
                         loadGameOnce();
                         if (!isInstalledFromGooglePlay()) {
@@ -287,7 +290,9 @@ public class MainActivity extends Activity {
         try {
             appUpdateManager.getAppUpdateInfo().addOnSuccessListener(appUpdateInfo -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (appUpdateInfo.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+                int avail = appUpdateInfo.updateAvailability();
+                if (avail == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
+                        || (mandatoryUpdateRequired && avail == UpdateAvailability.UPDATE_AVAILABLE)) {
                     try {
                         appUpdateManager.startUpdateFlowForResult(
                                 appUpdateInfo,
@@ -296,7 +301,11 @@ public class MainActivity extends Activity {
                                 REQ_CODE_PLAY_UPDATE
                         );
                     } catch (IntentSender.SendIntentException ignored) {
+                        if (mandatoryUpdateRequired) showUpdateDialog(null, true);
                     }
+                } else if (mandatoryUpdateRequired && avail == UpdateAvailability.UPDATE_NOT_AVAILABLE) {
+                    mandatoryUpdateRequired = false;
+                    loadGameOnce();
                 }
             });
         } catch (Exception ignored) {

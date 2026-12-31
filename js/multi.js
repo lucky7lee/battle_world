@@ -40,6 +40,8 @@ window.BattleMulti = (() => {
   let oppInfo = {
     nick: '',
     unlockedLevel: 1,
+    wins: 0,
+    cleared100: false,
     heroStyle: 'titan'
   };
 
@@ -275,13 +277,14 @@ window.BattleMulti = (() => {
     guestClientId = null;
     roomId = 'bw2rm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     phase = 'WAITING';
-    oppInfo = { nick: '', unlockedLevel: 1, heroStyle: 'titan' };
+    const cleared100 = Boolean(profile.stars && profile.stars[100] > 0);
+    oppInfo = { nick: '', unlockedLevel: 1, wins: 0, cleared100: false, heroStyle: 'titan' };
 
     subscribeRoom(roomId);
     ui.openWaitingRoom({
       title,
       isHost: true,
-      host: { nick: profile.nickname, unlockedLevel: profile.unlockedLevel, heroStyle: profile.heroStyle },
+      host: { nick: profile.nickname, unlockedLevel: profile.unlockedLevel, wins: profile.wins || 0, cleared100, heroStyle: profile.heroStyle },
       guest: null,
       statusMsg: t('waitOtherPlayer'),
       showStartBtn: false,
@@ -296,6 +299,8 @@ window.BattleMulti = (() => {
         title,
         hostNick: profile.nickname,
         hostLevel: profile.unlockedLevel,
+        hostWins: profile.wins || 0,
+        hostCleared100: cleared100,
         hostHeroStyle: profile.heroStyle
       }, TOPIC_LOBBY);
     };
@@ -310,9 +315,12 @@ window.BattleMulti = (() => {
     isHost = false;
     roomId = room.roomId;
     phase = 'WAITING';
+    const myCleared100 = Boolean(profile.stars && profile.stars[100] > 0);
     oppInfo = {
       nick: room.hostNick || 'Host',
       unlockedLevel: room.hostLevel || 1,
+      wins: room.hostWins || 0,
+      cleared100: Boolean(room.hostCleared100),
       heroStyle: room.hostHeroStyle || 'vanguard'
     };
 
@@ -320,8 +328,8 @@ window.BattleMulti = (() => {
     ui.openWaitingRoom({
       title: room.title,
       isHost: false,
-      host: { nick: oppInfo.nick, unlockedLevel: oppInfo.unlockedLevel, heroStyle: oppInfo.heroStyle },
-      guest: { nick: profile.nickname, unlockedLevel: profile.unlockedLevel, heroStyle: profile.heroStyle },
+      host: { nick: oppInfo.nick, unlockedLevel: oppInfo.unlockedLevel, wins: oppInfo.wins, cleared100: oppInfo.cleared100, heroStyle: oppInfo.heroStyle },
+      guest: { nick: profile.nickname, unlockedLevel: profile.unlockedLevel, wins: profile.wins || 0, cleared100: myCleared100, heroStyle: profile.heroStyle },
       statusMsg: t('waitGuestJoined'),
       showStartBtn: false,
       startSec: 30
@@ -334,6 +342,8 @@ window.BattleMulti = (() => {
           type: 'GUEST_JOINED',
           guestNick: profile.nickname,
           guestLevel: profile.unlockedLevel,
+          guestWins: profile.wins || 0,
+          guestCleared100: myCleared100,
           guestHeroStyle: profile.heroStyle
         });
       }
@@ -763,6 +773,8 @@ window.BattleMulti = (() => {
           oppInfo = {
             nick: data.guestNick || 'Challenger',
             unlockedLevel: data.guestLevel || 1,
+            wins: data.guestWins || 0,
+            cleared100: Boolean(data.guestCleared100),
             heroStyle: data.guestHeroStyle || 'titan'
           };
           BattleAudio.roomJoin();
@@ -870,6 +882,7 @@ window.BattleMulti = (() => {
     createRoom,
     triggerHostStartGame,
     leaveWaitingRoomByUser,
+    exitPostMatch,
     handleSelfSurrenderOrExit,
     sendGuestInput,
     sendHostSnapshot,

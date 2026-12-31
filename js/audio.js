@@ -9,11 +9,27 @@
  *    armor ricochet, fiery vehicle destruction, air-raid showdown siren, military brass fanfare!
  */
 window.BattleAudio = (() => {
+  const SOUND_KEY = 'battle_world_sound_enabled_v1';
   let ctx = null;
   let enabled = true;
+  try {
+    const saved = localStorage.getItem(SOUND_KEY);
+    if (saved === '0' || saved === 'false') enabled = false;
+  } catch {}
   let lastAiFireMs = 0;
   let lastObsHitMs = 0;
   let lastNearMissMs = 0;
+
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.hidden) {
+        ctx.suspend().catch(() => {});
+      } else if (enabled && ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+    });
+  }
 
   function ensureCtx() {
     if (!enabled) return null;
@@ -37,6 +53,12 @@ window.BattleAudio = (() => {
 
   function toggle() {
     enabled = !enabled;
+    try { localStorage.setItem(SOUND_KEY, enabled ? '1' : '0'); } catch {}
+    if (!enabled && ctx && ctx.state === 'running') {
+      ctx.suspend().catch(() => {});
+    } else if (enabled && ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
     return enabled;
   }
 
@@ -332,6 +354,15 @@ window.BattleAudio = (() => {
       playNoise(0.45, 1600, 0.24, 0.05, 220, 0.85, 'bandpass');
       playTone(95, 0.65, 'sine', 0.30, 22);
       playTone(72, 0.55, 'sawtooth', 0.16, 24, 0.12);
+    },
+
+    mineBlast() {
+      // Metallic pressure-plate click followed by massive buried anti-tank mine detonation!
+      playTone(1680, 0.035, 'square', 0.12, 920);
+      playNoise(0.55, 390, 0.34, 0.03, 72, 0.65, 'lowpass');
+      playNoise(0.28, 1950, 0.22, 0.04, 280, 0.95, 'bandpass');
+      playTone(112, 0.44, 'sine', 0.28, 24, 0.03);
+      playTone(180, 0.24, 'sawtooth', 0.14, 38, 0.05);
     }
   };
 })();

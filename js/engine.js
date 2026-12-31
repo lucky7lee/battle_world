@@ -84,6 +84,7 @@ window.BattleEngine = (() => {
       this.lastNetSyncMs = 0;
       this.lastGuestSendMs = 0;
       this.guestSnapshot = null; // Mirrored view on Guest client
+      this._netFx = []; // Synced sound/event cues for Guest client (mine, mlrs, turret, exp)
 
       // Battlefield Entities
       this.allyHq = null;
@@ -320,6 +321,7 @@ window.BattleEngine = (() => {
       this.guestSurgeCd = 0;
       this.guestKills = 0;
       this.lastNetSyncMs = 0;
+      this._netFx = [];
 
       this.units = [];
       this.projectiles = [];
@@ -746,6 +748,15 @@ window.BattleEngine = (() => {
     applyNetworkHostSnapshot(snap) {
       if (this.mode !== 'multi_guest' || !snap) return;
       this.guestSnapshot = snap;
+      if (Array.isArray(snap.fx) && snap.fx.length) {
+        if (snap.fx.includes('mine')) {
+          if (BattleAudio.mineBlast) BattleAudio.mineBlast();
+          else BattleAudio.mlrsImpact(true);
+        }
+        else if (snap.fx.includes('mlrs')) BattleAudio.mlrsImpact(true);
+        else if (snap.fx.includes('turret')) BattleAudio.destroyVehicle(true, false);
+        else if (snap.fx.includes('exp')) BattleAudio.destroyVehicle(true, false);
+      }
       if (snap.gMlrs >= MLRS_CHARGE_SEC && !this.mlrsReadyNotified) {
         this.mlrsReadyNotified = true;
         BattleAudio.weaponReady();
@@ -754,6 +765,12 @@ window.BattleEngine = (() => {
         this.mlrsReadyNotified = false;
       }
       this._pushGuestHud(snap);
+    }
+
+    _queueNetFx(tag) {
+      if (this.mode === 'multi_host' && this._netFx.length < 6 && !this._netFx.includes(tag)) {
+        this._netFx.push(tag);
+      }
     }
 
     // ==================== MAIN LOOP ====================
@@ -1303,6 +1320,7 @@ window.BattleEngine = (() => {
       t.hp = 0;
       t.alive = false;
       BattleAudio.destroyVehicle(byAlly, false);
+      this._queueNetFx('turret');
       this.screenShake = Math.max(this.screenShake, 6.5);
       this._spawnExplosion(t.x, t.y, 40, t.team === 'enemy' ? '#f97316' : '#38bdf8');
       this.craters.push({ x: t.x, y: t.y, r: 16, alpha: 0.45 });
@@ -1381,7 +1399,9 @@ window.BattleEngine = (() => {
         }
         if (triggered) {
           this.mines.splice(mi, 1);
-          BattleAudio.mlrsImpact(triggered.team === 'enemy');
+          if (BattleAudio.mineBlast) BattleAudio.mineBlast();
+          else BattleAudio.mlrsImpact(triggered.team === 'enemy');
+          this._queueNetFx('mine');
           this.screenShake = Math.max(this.screenShake, 9.5);
           this._spawnExplosion(m.x, m.y, 46, '#ef4444');
           this.craters.push({ x: m.x, y: m.y, r: 20, alpha: 0.56 });
@@ -1562,6 +1582,7 @@ window.BattleEngine = (() => {
     _detonateSplash(x, y, radius, damage, team, isMlrs, isPrimaryMlrs = false) {
       if (isMlrs) {
         BattleAudio.mlrsImpact(team === 'ally');
+        this._queueNetFx('mlrs');
         this.screenShake = Math.max(this.screenShake, 8.5);
         this.craters.push({ x, y, r: 16 + Math.random() * 12, alpha: 0.5 });
         if (this.craters.length > 30) this.craters.shift();
@@ -1615,6 +1636,7 @@ window.BattleEngine = (() => {
       u.hp -= dmg;
       if (u.hp > 0) { BattleAudio.hitArmor(byAlly); return; }
       u.alive = false;
+      this._queueNetFx('exp');
       this._spawnExplosion(u.x, u.y, (u.isHero || u.isGuestHero || u.isEnemyAce) ? 44 : 28, u.team === 'enemy' ? '#f97316' : '#38bdf8');
       if (!u.isAir) {
         this.craters.push({ x: u.x, y: u.y, r: 14, alpha: 0.42 });
@@ -1861,7 +1883,8 @@ window.BattleEngine = (() => {
         o: this.obstacles.map((o) => [Math.round(o.x), Math.round(o.y), o.w, o.h, o.type, Math.round(o.hp), o.maxHp]),
         t: this.baseTurrets.map((t) => [t.team === 'ally' ? 0 : 1, Math.round(t.x), Math.round(t.y), +t.turretAngle.toFixed(2), Math.round(t.hp), t.maxHp, t.alive ? 1 : 0]),
         m: this.mines.map((m) => [Math.round(m.x), Math.round(m.y)]),
-        s: this.mlrsStrikes.map((s) => [s.team === 'ally' ? 0 : 1, Math.round(s.tx), Math.round(s.ty), s.blastRadius])
+        s: this.mlrsStrikes.map((s) => [s.team === 'ally' ? 0 : 1, Math.round(s.tx), Math.round(s.ty), s.blastRadius]),
+        fx: this._netFx.splice(0)
       };
     }
 
@@ -1900,9 +1923,22 @@ window.BattleEngine = (() => {
       });
 
       if (snap.m) {
+        const gx = snap.g ? (W - snap.g[0]) : -999;
+        const gy = snap.g ? (H - snap.g[1]) : -999;
         snap.m.forEach(([mx, my]) => {
-          BattleVehicles.drawLandmine(ctx, W - mx, H - my, now);
+          const rx = W - mx, ry = H - my;
+          BattleVehicles.drawLandmine(ctx, rx, ry, now, dist(gx, gy, rx, ry) < 88);
         });
+      }
+
+      // Subtle Base Repair Zone indicator when Guest Hero is damaged (<65% HP)
+      if (snap.g && snap.g[4] < snap.g[5] * 0.65) {
+        const rp = 0.25 + Math.sin(now * 0.008) * 0.15;
+        ctx.save();
+        ctx.strokeStyle = `rgba(74, 222, 128, ${rp.toFixed(2)})`;
+        ctx.lineWidth = 2.0; ctx.setLineDash([7, 6]);
+        ctx.beginPath(); ctx.arc(W / 2, H - 48, 96, Math.PI, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]); ctx.restore();
       }
 
       // Top = Host Base (Enemy for Guest), Bottom = Guest Base (Ally for Guest)
@@ -2008,7 +2044,21 @@ window.BattleEngine = (() => {
         ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill();
       });
 
-      this.mines.forEach((m) => BattleVehicles.drawLandmine(ctx, m.x, m.y, now));
+      this.mines.forEach((m) => {
+        const nearHero = Boolean(this.hero && this.hero.alive && dist(this.hero.x, this.hero.y, m.x, m.y) < 88);
+        BattleVehicles.drawLandmine(ctx, m.x, m.y, now, nearHero);
+      });
+
+      // Subtle Base Repair Zone indicator (+HP ring) whenever Hero Tank is below 65% HP!
+      if (this.hero && this.hero.alive && this.hero.hp < this.hero.maxHp * 0.65) {
+        const rp = 0.28 + Math.sin(now * 0.008) * 0.16;
+        ctx.save();
+        ctx.strokeStyle = `rgba(74, 222, 128, ${rp.toFixed(2)})`;
+        ctx.fillStyle = `rgba(74, 222, 128, ${(rp * 0.22).toFixed(2)})`;
+        ctx.lineWidth = 2.0; ctx.setLineDash([7, 6]);
+        ctx.beginPath(); ctx.arc(this.allyHq.x, this.allyHq.y, 96, Math.PI, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]); ctx.restore();
+      }
 
       this.mlrsStrikes.forEach((s) => {
         const pulse = 0.72 + Math.sin(now * 0.022) * 0.28;
@@ -2123,7 +2173,19 @@ window.BattleEngine = (() => {
     }
 
     _drawCrosshair(ctx, now) {
-      if (!this.mouse.inside || this.ended) return;
+      if (this.ended) return;
+
+      // Mobile-friendly MLRS Armed Border Glow (clearly visible on touchscreens even before tapping!)
+      if (this.mlrsArmed) {
+        const glow = 0.55 + Math.sin(now * 0.015) * 0.35;
+        ctx.save();
+        ctx.strokeStyle = `rgba(250, 204, 21, ${glow.toFixed(2)})`;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, W - 6, H - 6);
+        ctx.restore();
+      }
+
+      if (!this.mouse.inside) return;
       ctx.save();
       if (this.mlrsArmed) {
         const pulse = 0.78 + Math.sin(now * 0.018) * 0.22;

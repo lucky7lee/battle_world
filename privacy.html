@@ -80,20 +80,24 @@
   <div class="container">
     <div class="top-nav">
       <a href="index.html" class="back-btn">◀ 게임으로 돌아가기 / Back to Game</a>
-      <span class="badge">최종 업데이트 / Updated: 2026-12-24</span>
+      <span class="badge">최종 업데이트 / Updated: 2026-12-31</span>
     </div>
 
     <h1>개인정보처리방침 (Privacy Policy)</h1>
-    <p><strong>배틀 월드 (Battle World)</strong>(이하 "본 게임")은 이용자의 개인정보를 소중히 보호합니다.</p>
+    <p><strong>배틀 월드 (Battle World, 패키지명: io.github.lucky7lee.battleworld)</strong>(이하 "본 게임")은 이용자의 개인정보를 소중히 보호합니다.</p>
 
     <h2>1. 수집 및 처리하는 정보</h2>
-    <p>본 게임은 별도의 회원가입이나 로그인을 요구하지 않으며, 개발자 서버에 이용자의 실명, 이메일 주소, 전화번호, 위치정보 등 개인식별정보를 수집하거나 저장하지 않습니다.</p>
+    <p>본 게임은 별도의 회원가입이나 로그인을 요구하지 않으며, 개발자 서버에 이용자의 실명, 이메일 주소, 전화번호, 위치정보, 결제정보 등 개인식별정보를 수집하거나 저장하지 않습니다.</p>
     <ul>
-      <li><strong>기기 내부 저장 데이터 (LocalStorage):</strong> 사령관 닉네임, 선택한 부대 도색, 언어 설정, 최고 달성 단계, 계급 마크 및 전적(승·패·무)은 오직 이용자의 브라우저/기기 내부에만 저장됩니다.</li>
-      <li><strong>온라인 멀티플레이 일시 중계 데이터:</strong> 실시간 4:4 멀티플레이 이용 시 대기실 방 정보, 닉네임, 차량 좌표 및 발사 액션 데이터가 암호화된 웹소켓(WSS/MQTT)을 통해 상대와 일시 중계되며 영구 저장되지 않습니다.</li>
+      <li><strong>기기 내부 저장 데이터 (LocalStorage):</strong> 사령관 닉네임, 선택한 주인공 전차, 언어 설정, 음소거 설정, 100레벨 달성 단계·별점, 12단계 계급 마크 및 기기 귀속 승/패 전적은 오직 이용자의 스마트폰/브라우저 내부에만 저장되며 앱 삭제 시 함께 삭제됩니다.</li>
+      <li><strong>1:1 온라인 멀티 대전 일시 중계 데이터:</strong> 실시간 1:1 멀티 대전 이용 시 대기실 방 제목, 닉네임, 선택 전차 및 실시간 전투 조작 좌표가 TLS 암호화 웹소켓(WSS/MQTT)을 통해 상대 기기로 일시 중계되며, 서버 데이터베이스에 영구 저장되지 않습니다.</li>
+      <li><strong>앱 업데이트 확인:</strong> Android 앱 실행 시 최신 버전 제공을 위해 Google Play 인앱 업데이트 API(Google Play Services)가 버전 일치 여부를 확인합니다.</li>
     </ul>
 
-    <h2>2. 문의처 (Contact)</h2>
+    <h2>2. 제3자 제공 및 광고</h2>
+    <p>본 게임은 이용자의 개인정보를 제3자에게 판매하거나 공유하지 않으며, 현재 버전에는 제3자 광고 추적 SDK가 포함되어 있지 않습니다.</p>
+
+    <h2>3. 문의처 (Contact)</h2>
     <ul>
       <li>GitHub Repository: <a href="https://github.com/lucky7lee/battle_world" target="_blank" rel="noopener">https://github.com/lucky7lee/battle_world</a></li>
     </ul>
@@ -101,8 +105,13 @@
     <hr />
 
     <h1>Privacy Policy (English)</h1>
-    <p><strong>Battle World</strong> does not require account login and does not collect or store any personally identifiable information on developer servers. Progress, rank badges, and settings are stored strictly locally in your browser's LocalStorage.</p>
-    <p>Repository: <a href="https://github.com/lucky7lee/battle_world" target="_blank" rel="noopener">https://github.com/lucky7lee/battle_world</a></p>
+    <p><strong>Battle World (Package ID: io.github.lucky7lee.battleworld)</strong> does not require account registration or sign-in and does not collect, store, or share any personally identifiable information on developer servers.</p>
+    <ul>
+      <li><strong>On-Device Local Storage:</strong> Your commander nickname, selected Hero Tank, language &amp; audio settings, 100-level progression, rank insignia, and win/loss records are stored strictly locally on your device.</li>
+      <li><strong>Ephemeral 1v1 Multiplayer Relay:</strong> When using 1v1 online multiplayer, room titles, nicknames, and real-time match state are relayed transiently over encrypted WSS/MQTT connections and are never permanently stored.</li>
+      <li><strong>App Updates:</strong> On Android, Google Play In-App Updates checks for newer app releases at launch.</li>
+    </ul>
+    <p>Contact &amp; Source: <a href="https://github.com/lucky7lee/battle_world" target="_blank" rel="noopener">https://github.com/lucky7lee/battle_world</a></p>
   </div>
 </body>
 </html>

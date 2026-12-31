@@ -1868,9 +1868,10 @@ window.BattleVehicles = (() => {
     ctx.restore();
   }
 
-  // ==================== BURIED BATTLEFIELD LANDMINE (SUBTLE INDICATOR) ====================
-  function drawLandmine(ctx, x, y, now = Date.now()) {
-    const blink = 0.25 + (Math.sin(now * 0.0075 + x * 0.13) * 0.5 + 0.5) * 0.75;
+  // ==================== BURIED BATTLEFIELD LANDMINE (SUBTLE INDICATOR + PROXIMITY PULSE) ====================
+  function drawLandmine(ctx, x, y, now = Date.now(), nearDanger = false) {
+    const rate = nearDanger ? 0.022 : 0.0075;
+    const blink = 0.25 + (Math.sin(now * rate + x * 0.13) * 0.5 + 0.5) * 0.75;
     ctx.save();
     ctx.translate(x, y);
 
@@ -1878,11 +1879,12 @@ window.BattleVehicles = (() => {
     ctx.fillStyle = 'rgba(34, 26, 18, 0.42)';
     ctx.beginPath(); ctx.arc(0, 0, 11.5, 0, Math.PI * 2); ctx.fill();
 
-    // Small faint dashed hazard indicator ring (subtle so alert players can spot & dodge!)
-    ctx.strokeStyle = `rgba(248, 113, 113, ${(0.22 + blink * 0.26).toFixed(2)})`;
-    ctx.lineWidth = 1.25;
+    // Small faint dashed hazard indicator ring (pulses slightly brighter when Hero Tank nears!)
+    const ringAlpha = nearDanger ? (0.42 + blink * 0.45) : (0.22 + blink * 0.26);
+    ctx.strokeStyle = `rgba(248, 113, 113, ${ringAlpha.toFixed(2)})`;
+    ctx.lineWidth = nearDanger ? 1.8 : 1.25;
     ctx.setLineDash([3.5, 3.5]);
-    ctx.beginPath(); ctx.arc(0, 0, 13.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, nearDanger ? 15.0 : 13.2, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
     // Partially buried dark metallic pressure-plate dome

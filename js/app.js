@@ -440,7 +440,7 @@
 
     if (showGrandVictory) {
       BattleAudio.grandChampion();
-      $('champion-emblem').innerHTML = BattleStorage.getRankBadgeSvg(100);
+      $('champion-emblem').innerHTML = BattleStorage.getRankBadgeSvg(100, profile.wins, true);
       $('champion-desc').textContent = t('champDesc', { nick: profile.nickname });
       showScreen('screen-champion');
       return;
@@ -600,7 +600,7 @@
           row.className = 'room-row';
           row.innerHTML = `
             <div class="rr-left">
-              <div class="rank-badge-mini">${BattleStorage.getRankBadgeSvg(r.hostLevel || 1)}</div>
+              <div class="rank-badge-mini">${BattleStorage.getRankBadgeSvg(r.hostLevel || 1, r.hostWins || 0, Boolean(r.hostCleared100))}</div>
               <div class="rr-info">
                 <strong>${escapeHtml(r.title || '1:1 Room')}</strong>
                 <small>${escapeHtml(r.hostNick || 'Host')} · ${getTankDisplayName(r.hostHeroStyle || 'vanguard')}</small>
@@ -614,11 +614,11 @@
       },
       openWaitingRoom: (info) => {
         $('wait-room-title').textContent = info.title || '1:1 Battle Room';
-        $('wait-host-badge').innerHTML = BattleStorage.getRankBadgeSvg(info.host.unlockedLevel || 1);
+        $('wait-host-badge').innerHTML = BattleStorage.getRankBadgeSvg(info.host.unlockedLevel || 1, info.host.wins || 0, Boolean(info.host.cleared100));
         $('wait-host-nick').textContent = info.host.nick;
         $('wait-host-tank').textContent = getTankDisplayName(info.host.heroStyle);
         if (info.guest) {
-          $('wait-guest-badge').innerHTML = BattleStorage.getRankBadgeSvg(info.guest.unlockedLevel || 1);
+          $('wait-guest-badge').innerHTML = BattleStorage.getRankBadgeSvg(info.guest.unlockedLevel || 1, info.guest.wins || 0, Boolean(info.guest.cleared100));
           $('wait-guest-nick').textContent = info.guest.nick;
           $('wait-guest-tank').textContent = getTankDisplayName(info.guest.heroStyle);
         } else {
@@ -631,7 +631,7 @@
         $('modal-waiting').classList.remove('hidden');
       },
       setWaitingGuestJoined: (guestInfo) => {
-        $('wait-guest-badge').innerHTML = BattleStorage.getRankBadgeSvg(guestInfo.unlockedLevel || 1);
+        $('wait-guest-badge').innerHTML = BattleStorage.getRankBadgeSvg(guestInfo.unlockedLevel || 1, guestInfo.wins || 0, Boolean(guestInfo.cleared100));
         $('wait-guest-nick').textContent = guestInfo.nick;
         $('wait-guest-tank').textContent = getTankDisplayName(guestInfo.heroStyle);
         $('btn-wait-start').classList.remove('hidden');
@@ -743,8 +743,12 @@
       return true;
     }
     if (!$('modal-result').classList.contains('hidden')) {
-      closeAllModals();
-      showScreen('screen-main');
+      if (window.BattleMulti && BattleMulti.getPhase() === 'MATCH_OVER') {
+        BattleMulti.exitPostMatch('main');
+      } else {
+        closeAllModals();
+        showScreen('screen-main');
+      }
       return true;
     }
     if (activeScreen === 'screen-game') {
@@ -776,22 +780,25 @@
     function resize() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
     resize(); window.addEventListener('resize', resize);
     function frame(now) {
-      const W = cv.width, H = cv.height;
-      ctx.clearRect(0, 0, W, H);
-      const rx = W * 0.85, ry = H * 0.2, rad = Math.min(W, H) * 0.28;
-      ctx.save(); ctx.translate(rx, ry);
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.06)'; ctx.lineWidth = 1;
-      [0.35, 0.68, 1.0].forEach((m) => { ctx.beginPath(); ctx.arc(0, 0, rad * m, 0, Math.PI * 2); ctx.stroke(); });
-      const ang = (now * 0.0006) % (Math.PI * 2);
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.12)';
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad); ctx.stroke();
-      ctx.restore();
-      embers.forEach((e) => {
-        e.y -= e.vy; e.x += e.vx;
-        if (e.y < -0.02) { e.y = 1.02; e.x = Math.random(); }
-        ctx.fillStyle = `rgba(250, 204, 21, ${e.a})`;
-        ctx.beginPath(); ctx.arc(e.x * W, e.y * H, e.r, 0, Math.PI * 2); ctx.fill();
-      });
+      // Save smartphone battery & keep active battle at smooth 60fps by skipping hidden background draws!
+      if (!document.hidden && activeScreen !== 'screen-game') {
+        const W = cv.width, H = cv.height;
+        ctx.clearRect(0, 0, W, H);
+        const rx = W * 0.85, ry = H * 0.2, rad = Math.min(W, H) * 0.28;
+        ctx.save(); ctx.translate(rx, ry);
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.06)'; ctx.lineWidth = 1;
+        [0.35, 0.68, 1.0].forEach((m) => { ctx.beginPath(); ctx.arc(0, 0, rad * m, 0, Math.PI * 2); ctx.stroke(); });
+        const ang = (now * 0.0006) % (Math.PI * 2);
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.12)';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad); ctx.stroke();
+        ctx.restore();
+        embers.forEach((e) => {
+          e.y -= e.vy; e.x += e.vx;
+          if (e.y < -0.02) { e.y = 1.02; e.x = Math.random(); }
+          ctx.fillStyle = `rgba(250, 204, 21, ${e.a})`;
+          ctx.beginPath(); ctx.arc(e.x * W, e.y * H, e.r, 0, Math.PI * 2); ctx.fill();
+        });
+      }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

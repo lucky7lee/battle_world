@@ -1,12 +1,12 @@
 {
   "name": "배틀 월드 (Battle World)",
-  "short_name": "Battle World",
-  "description": "실시간 세계대전 기갑 서바이벌 · 120단계 챌린지 & 온라인 4:4 대전",
+  "short_name": "배틀 월드",
+  "description": "100레벨 세계대전 육·공 기갑 총력전 · 10종 무인 병기 · 기지 방어 포탑 · 전장 지뢰 & 1:1 실시간 멀티 대전",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#1c241b",
-  "theme_color": "#263325",
-  "orientation": "any",
+  "background_color": "#0c120e",
+  "theme_color": "#0f1512",
+  "orientation": "portrait",
   "icons": [
     {
       "src": "icon.svg",

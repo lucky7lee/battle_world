@@ -1,7 +1,7 @@
 {
-  "versionCode": 4,
-  "versionName": "1.0.4",
+  "versionCode": 5,
+  "versionName": "1.0.5",
   "forceUpdate": true,
   "playStoreUrl": "https://play.google.com/store/apps/details?id=io.github.lucky7lee.battleworld",
-  "notes": "v1.0.4: Added 1-2 randomly buried battlefield landmines (instant-kill ground vehicles, air units immune), 2 destructible fixed defense cannon turrets flanking both Allied & Enemy bases, 20-second MLRS auto-recharge, and re-verified 1-100 difficulty curve."
+  "notes": "v1.0.5: Strict mandatory Google Play Immediate Auto-Update enforcement, Korean launcher app name, 1v1 Multiplayer Guest real-time SFX sync & post-match Back-button fix, Level-100 Marshal badge fix, persistent audio mute & background power optimization, Base +HP repair zone ring, mobile MLRS armed glow, landmine proximity warning LED + dedicated blast SFX, and updated Privacy Policy."
 }
